@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.heritage.bd.HeritageApiIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.521 s -- in com.heritage.bd.HeritageApiIntegrationTest

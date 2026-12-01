@@ -1,0 +1,24 @@
+# Created at 2026-11-30T13:19:12.481
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '#'.
+
+# Created at 2026-11-30T13:19:12.483
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '# There is insufficient memory for the Java Runtime Environment to continue.'.
+
+# Created at 2026-11-30T13:19:12.483
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '# Native memory allocation (malloc) failed to allocate 1696016 bytes. Error detail: Chunk::new'.
+
+# Created at 2026-11-30T13:19:12.483
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '# An error report file with more information is saved as:'.
+
+# Created at 2026-11-30T13:19:12.513
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '# D:\heritage-ecommerce\backend\hs_err_pid14708.log'.
+
+# Created at 2026-11-30T13:19:12.513
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '#'.
+
+# Created at 2026-11-30T13:19:12.513
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '# Compiler replay data is saved as:'.
+
+# Created at 2026-11-30T13:19:12.539
+Corrupted channel by directly writing to native stream in forked JVM 1. Stream '# D:\heritage-ecommerce\backend\replay_pid14708.log'.
+

@@ -1,0 +1,271 @@
+import React, { useEffect, useState } from 'react';
+import { apiFetch, formatBdt } from '../api/client';
+
+const DIVISIONS = [
+  'Dhaka', 'Chattogram', 'Rajshahi', 'Khulna',
+  'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh'
+];
+
+const PAYMENTS = [
+  { code: 'BKASH', label: 'bKash' },
+  { code: 'NAGAD', label: 'Nagad' },
+  { code: 'ROCKET', label: 'Rocket' },
+  { code: 'BD_CARD', label: 'BD Card (SSL)' },
+  { code: 'COD', label: 'Cash on Delivery' }
+];
+
+export default function CheckoutModal({ open, cart, session, onClose, onOrderComplete, onToast }) {
+  const [form, setForm] = useState({
+    recipientName: '',
+    phone: '',
+    division: 'Dhaka',
+    district: 'Dhaka',
+    postalCode: '1212',
+    streetAddress: '',
+    payerPhone: '01711223344',
+    notes: ''
+  });
+  const [paymentMethod, setPaymentMethod] = useState('BKASH');
+  const [receipt, setReceipt] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setReceipt(null);
+      return;
+    }
+    apiFetch('/api/addresses')
+      .then((res) => {
+        const def = (res.addresses || [])[0];
+        setForm((prev) => ({
+          ...prev,
+          recipientName: def?.RECIPIENT_NAME || session?.user?.FULL_NAME || prev.recipientName,
+          phone: def?.PHONE || session?.user?.PHONE || prev.phone,
+          division: def?.DIVISION || prev.division,
+          district: def?.DISTRICT || prev.district,
+          postalCode: def?.POSTAL_CODE || prev.postalCode,
+          streetAddress: def?.STREET_ADDRESS || prev.streetAddress,
+          payerPhone: def?.PHONE || session?.user?.PHONE || prev.payerPhone
+        }));
+      })
+      .catch(() => {});
+  }, [open, session]);
+
+  if (!open) return null;
+
+  const subtotal = Number(cart?.subtotalBdt || 0);
+  const shipping = subtotal >= 15000 ? 0 : form.division === 'Dhaka' ? 80 : 150;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const result = await apiFetch('/api/checkout', {
+        method: 'POST',
+        body: JSON.stringify({
+          deliveryCountryCode: 'BD',
+          paymentMethod,
+          payerPhone: form.payerPhone,
+          notes: form.notes,
+          address: {
+            countryCode: 'BD',
+            recipientName: form.recipientName,
+            phone: form.phone,
+            division: form.division,
+            district: form.district,
+            postalCode: form.postalCode,
+            streetAddress: form.streetAddress
+          }
+        })
+      });
+      setReceipt(result);
+      onOrderComplete(result.order.ORDER_NUMBER);
+    } catch (err) {
+      onToast(err.message, true);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal modal-wide" role="dialog" aria-modal="true" aria-label="Bangladesh Checkout">
+        <button type="button" className="icon-close modal-close" onClick={onClose}>
+          &times;
+        </button>
+
+        {receipt ? (
+          <div className="receipt-box">
+            <div className="gate-badge" style={{ background: 'rgba(27,101,74,0.12)', color: 'var(--emerald)' }}>
+              ORDER CONFIRMED · BANGLADESH DELIVERY
+            </div>
+            <h2 style={{ fontFamily: 'var(--font-serif)', margin: '6px 0 8px' }}>
+              Dhonnobad! Order {receipt.order.ORDER_NUMBER}
+            </h2>
+            <p style={{ margin: '0 0 14px' }}>
+              Your handcrafted heritage pieces have been reserved and persisted to Oracle 12c via Spring Boot REST API.
+            </p>
+            <div className="detail-meta-list" style={{ background: '#fff' }}>
+              <div><strong>Order Number:</strong> {receipt.order.ORDER_NUMBER}</div>
+              <div><strong>Delivery Country:</strong> Bangladesh ({receipt.order.DELIVERY_COUNTRY_CODE})</div>
+              <div><strong>Payment Gateway:</strong> {receipt.transaction.GATEWAY_PROVIDER} ({receipt.transaction.PAYMENT_METHOD})</div>
+              <div><strong>Gateway Reference:</strong> <code>{receipt.transaction.GATEWAY_REF}</code></div>
+              <div><strong>Payment Status:</strong> {receipt.transaction.PAYMENT_STATUS}</div>
+              <div><strong>Total Amount:</strong> {formatBdt(receipt.order.TOTAL_BDT)}</div>
+            </div>
+            <button type="button" className="btn-primary" onClick={onClose}>
+              Return to Archive
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="gate-badge">BANGLADESH (BD) EXCLUSIVE CHECKOUT · BDT (৳)</div>
+            <h2 style={{ fontFamily: 'var(--font-serif)', margin: '4px 0 6px', fontSize: '1.9rem' }}>
+              Complete Your Heritage Order
+            </h2>
+            <p style={{ margin: '0 0 18px', color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
+              Persists verified records into <code>USER_ADDRESSES</code>, <code>ORDERS</code>, <code>ORDER_ITEMS</code>, and{' '}
+              <code>PAYMENT_TRANSACTIONS</code> in Oracle 12c with <code>COUNTRY_CODE = &apos;BD&apos;</code>.
+            </p>
+
+            <form onSubmit={handleSubmit}>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label>Recipient Full Name</label>
+                  <input
+                    required
+                    value={form.recipientName}
+                    onChange={(e) => setForm({ ...form, recipientName: e.target.value })}
+                    placeholder="e.g. Farhana Rahman"
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Bangladesh Mobile Number</label>
+                  <input
+                    required
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="017XXXXXXXX"
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Delivery Country (Locked)</label>
+                  <input value="Bangladesh (BD) — Only Permitted Country" disabled />
+                </div>
+                <div className="form-field">
+                  <label>Bangladesh Division</label>
+                  <select
+                    required
+                    value={form.division}
+                    onChange={(e) => setForm({ ...form, division: e.target.value })}
+                  >
+                    {DIVISIONS.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>District</label>
+                  <input
+                    required
+                    value={form.district}
+                    onChange={(e) => setForm({ ...form, district: e.target.value })}
+                    placeholder="e.g. Dhaka, Sylhet, Rajshahi"
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Postal Code (4 Digits)</label>
+                  <input
+                    required
+                    pattern="\d{4}"
+                    maxLength={4}
+                    value={form.postalCode}
+                    onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
+                    placeholder="1212"
+                  />
+                </div>
+                <div className="form-field full">
+                  <label>Street Address / House / Road</label>
+                  <input
+                    required
+                    value={form.streetAddress}
+                    onChange={(e) => setForm({ ...form, streetAddress: e.target.value })}
+                    placeholder="House, Road, Block / Area"
+                  />
+                </div>
+              </div>
+
+              <div style={{ margin: '8px 0', fontSize: '0.86rem', fontWeight: 700 }}>
+                Select Bangladesh Payment Method
+              </div>
+              <div className="payment-options">
+                {PAYMENTS.map((p) => (
+                  <div
+                    key={p.code}
+                    className={`pay-option ${paymentMethod === p.code ? 'selected' : ''}`}
+                    onClick={() => setPaymentMethod(p.code)}
+                  >
+                    {p.label}
+                  </div>
+                ))}
+              </div>
+
+              {['BKASH', 'NAGAD', 'ROCKET'].includes(paymentMethod) && (
+                <div className="form-field">
+                  <label>bKash / Nagad / Rocket Wallet Number</label>
+                  <input
+                    value={form.payerPhone}
+                    onChange={(e) => setForm({ ...form, payerPhone: e.target.value })}
+                    placeholder="017XXXXXXXX"
+                  />
+                </div>
+              )}
+
+              <div className="form-field">
+                <label>Gift Note / Craft Care Request (Optional)</label>
+                <textarea
+                  rows={2}
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Include artisan provenance card…"
+                />
+              </div>
+
+              <div
+                style={{
+                  background: 'var(--bg)',
+                  padding: 14,
+                  borderRadius: 12,
+                  border: '1px solid var(--border)',
+                  marginBottom: 16
+                }}
+              >
+                <div className="summary-line">
+                  <span>Items Subtotal ({cart.itemCount})</span>
+                  <strong>{formatBdt(subtotal)}</strong>
+                </div>
+                <div className="summary-line">
+                  <span>Bangladesh Courier ({form.division})</span>
+                  <strong>{shipping === 0 ? 'Free' : formatBdt(shipping)}</strong>
+                </div>
+                <div className="summary-line summary-total">
+                  <span>Total Payable (BDT)</span>
+                  <strong>{formatBdt(subtotal + shipping)}</strong>
+                </div>
+              </div>
+
+              <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={submitting}>
+                {submitting ? 'Processing BD Checkout…' : 'Confirm Order & Pay in BDT'}
+              </button>
+            </form>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

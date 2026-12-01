@@ -1,0 +1,13 @@
+{
+  "name": "heritage-ecommerce-bd",
+  "version": "1.0.0",
+  "description": "Bangladeshi Heritage E-Commerce Platform — Worldwide Showcase, Bangladesh-Only Cart & Purchase",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/api.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

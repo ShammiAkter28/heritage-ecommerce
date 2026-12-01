@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHAMMII'S ARCHIVE — Bangladeshi Heritage E-Commerce | Worldwide Showcase, BD Purchase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Email & Phone Verified OTP Start Gate -->
+  <section class="otp-gate-page" id="otpGatePage">
+    <div class="otp-gate-shell">
+      <div class="otp-gate-brand-panel">
+        <div class="otp-brand-row">
+          <span class="brand-emblem" aria-hidden="true">❖</span>
+          <div>
+            <div class="brand-title" style="color: #faf6ee;">SHAMMII'S ARCHIVE</div>
+            <div class="brand-subtitle" style="color: #d6cbb8;">Living Heritage of Bengal</div>
+          </div>
+        </div>
+
+        <div class="otp-hero-copy">
+          <span class="otp-kicker">VERIFIED ENTRY · EMAIL + PHONE OTP</span>
+          <h1>
+            Timeless Crafts of Bengal, <em>Verified from the Start.</em>
+          </h1>
+          <p>
+            Verify both your <strong>Email Address</strong> and <strong>Phone Number</strong> with
+            one-time passcodes (OTPs) before entering the SHAMMII'S ARCHIVE storefront.
+          </p>
+        </div>
+
+        <div class="otp-trust-list">
+          <div>✓ Dual-channel OTP verification (Email + Mobile)</div>
+          <div>✓ Worldwide heritage showcase open across all regions</div>
+          <div>✓ Bangladesh (BD) cart &amp; BDT checkout protection</div>
+        </div>
+
+        <div class="otp-region-box">
+          <label for="otpRegionSelect">Visitor / Delivery Region</label>
+          <select id="otpRegionSelect" class="region-select" aria-label="Select region before verification">
+            <option value="BD">Bangladesh (BD) — Full Access</option>
+            <option value="US">United States (US) — View Only</option>
+            <option value="GB">United Kingdom (GB) — View Only</option>
+            <option value="DE">Germany / EU (DE) — View Only</option>
+            <option value="AE">UAE (AE) — View Only</option>
+            <option value="JP">Japan (JP) — View Only</option>
+            <option value="CA">Canada (CA) — View Only</option>
+            <option value="AU">Australia (AU) — View Only</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="otp-gate-form-panel" id="otpGateFormPanel">
+        <div class="gate-badge" id="otpStepBadge">STEP 1 OF 2 · EMAIL &amp; PHONE DETAILS</div>
+        <h2 id="otpStepTitle">Start with Verified Contact</h2>
+        <p class="otp-form-sub" id="otpStepSub">
+          Enter your name, email, and Bangladesh mobile number (e.g. 017XXXXXXXX) to receive verification OTPs.
+        </p>
+
+        <form id="otpRequestForm">
+          <div class="form-field">
+            <label for="otpFullName">Full Name</label>
+            <input id="otpFullName" name="fullName" required minlength="2" placeholder="e.g. Farhana Rahman" />
+          </div>
+          <div class="form-field">
+            <label for="otpEmail">Email Address</label>
+            <input id="otpEmail" name="email" type="email" required placeholder="name@example.com" />
+          </div>
+          <div class="form-field">
+            <label for="otpPhone" id="otpPhoneLabel">Bangladesh Phone No.</label>
+            <input id="otpPhone" name="phone" type="tel" required placeholder="017XXXXXXXX or +88017XXXXXXXX" />
+          </div>
+          <div class="otp-actions-stack">
+            <button type="submit" class="btn-primary" id="sendOtpBtn" style="width: 100%;">
+              Send Email &amp; Phone OTP
+            </button>
+            <button type="button" class="btn-secondary" id="fillDemoOtpBtn" style="width: 100%;">
+              Fill Demo Customer Details
+            </button>
+          </div>
+        </form>
+
+        <form id="otpVerifyForm" class="hidden">
+          <div class="otp-status-row">
+            <span class="otp-channel-pill" id="emailChannelPill">Email: Pending OTP</span>
+            <span class="otp-channel-pill" id="phoneChannelPill">Phone: Pending OTP</span>
+            <span class="otp-timer-pill" id="otpTimerPill">Expires in 10:00</span>
+          </div>
+
+          <div class="otp-dev-preview hidden" id="otpDevPreviewBox">
+            <div id="otpDevPreviewText"></div>
+            <button type="button" class="link-btn" id="autoFillDevOtpsBtn">Auto-fill</button>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="emailOtpInput">Email OTP (6 digits)</label>
+              <input id="emailOtpInput" inputmode="numeric" maxlength="6" placeholder="123456" required />
+            </div>
+            <div class="form-field">
+              <label for="phoneOtpInput">Phone No. OTP (6 digits)</label>
+              <input id="phoneOtpInput" inputmode="numeric" maxlength="6" placeholder="654321" required />
+            </div>
+          </div>
+
+          <div class="otp-actions-stack">
+            <button type="submit" class="btn-primary" id="verifyOtpBtn" style="width: 100%;">
+              Verify Email &amp; Phone OTPs
+            </button>
+            <div class="otp-secondary-links">
+              <button type="button" class="btn-outline" id="resendOtpBtn">Resend OTPs</button>
+              <button type="button" class="btn-outline" id="changeContactBtn">Change Email / Phone</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div id="storefrontShell" class="hidden">
+  <!-- Top Worldwide Policy & Region Gate Bar -->
+  <div class="policy-bar">
+    <div class="container policy-bar-inner">
+      <div class="policy-left">
+        <span class="pulse-dot" id="policyDot"></span>
+        <span id="policyBannerText">
+          Worldwide Heritage Showcase · Open Globally · Cart &amp; Purchase Exclusive to Bangladesh (BD)
+        </span>
+      </div>
+      <div class="policy-right">
+        <label for="regionSelect" class="region-label">Visitor / Delivery Region:</label>
+        <select id="regionSelect" class="region-select" aria-label="Select visitor or delivery region">
+          <option value="BD">Bangladesh (BD) — Full Access</option>
+          <option value="US">United States (US) — View Only</option>
+          <option value="GB">United Kingdom (GB) — View Only</option>
+          <option value="DE">Germany / EU (DE) — View Only</option>
+          <option value="AE">UAE (AE) — View Only</option>
+          <option value="JP">Japan (JP) — View Only</option>
+          <option value="CA">Canada (CA) — View Only</option>
+          <option value="AU">Australia (AU) — View Only</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">
+        <span class="brand-emblem" aria-hidden="true">❖</span>
+        <div>
+          <div class="brand-title">SHAMMII'S ARCHIVE</div>
+          <div class="brand-subtitle">Living Heritage of Bengal</div>
+        </div>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary">
+        <a href="#craft-block">Heritage Crafts</a>
+        <a href="#herbs-block">Herbs &amp; Botanicals</a>
+        <a href="#origins">Artisan Clusters</a>
+        <button type="button" class="nav-btn" id="openSchemaBtn">DB Schema</button>
+        <button type="button" class="nav-btn" id="openOrdersBtn">Orders</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn-outline" id="authBtn">Sign In</button>
+        <button type="button" class="cart-btn" id="openCartBtn">
+          <span>Cart</span>
+          <span class="cart-badge" id="cartBadge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-eyebrow" id="heroRegionPill">
+            Checking visitor region…
+          </div>
+          <h1>
+            Timeless Crafts of Bengal,<br />
+            <em>Admired Worldwide.</em>
+          </h1>
+          <p class="hero-lead">
+            Explore centuries-old Dhakai Jamdani, Jamalpur Nakshi Kantha, Rajshahi Mulberry Silk,
+            and Dhamrai Lost-Wax Brassware from anywhere across the globe. Authentic cart reservation
+            and fulfillment are dedicated exclusively to deliveries within <strong>Bangladesh (BD)</strong>.
+          </p>
+          <div class="hero-actions">
+            <a href="#collection" class="btn-primary">Explore the Archive</a>
+            <button type="button" class="btn-secondary" id="testInternationalBtn">
+              Preview Worldwide View (US)
+            </button>
+          </div>
+          <div class="hero-metrics">
+            <div>
+              <strong id="categoryMetricCount">8</strong>
+              <span>Craft &amp; Agro Categories</span>
+            </div>
+            <div>
+              <strong>100%</strong>
+              <span>BD Artisan &amp; Agro Provenance</span>
+            </div>
+            <div>
+              <strong>BD Only</strong>
+              <span>Cart &amp; Checkout Policy</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-frame">
+            <img
+              src="/images/hero-heritage.jpg"
+              alt="Dhakai Jamdani muslin, terracotta amphora, and Dhamrai brass lamp in golden-hour light"
+              onerror="this.style.display='none'; this.parentElement.classList.add('img-fallback');"
+            />
+            <div class="hero-caption">
+              <span class="caption-tag">Sonargaon · Dhamrai · Jamalpur</span>
+              <p>Curated museum-grade pieces directly from Bangladeshi master guilds.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Worldwide Browse vs BD-Only Purchase Strip -->
+    <section class="policy-strip">
+      <div class="container policy-strip-grid">
+        <div class="policy-card">
+          <span class="policy-icon">🌍</span>
+          <div>
+            <h3>Open Worldwide Viewing</h3>
+            <p>Visitors from London, New York, Tokyo, or Dubai can browse every craft, artisan story, and BDT/USD reference price.</p>
+          </div>
+        </div>
+        <div class="policy-card policy-card-highlight">
+          <span class="policy-icon">🇧🇩</span>
+          <div>
+            <h3>Add to Cart &amp; Purchase: Bangladesh Only</h3>
+            <p>All <code>SHOPPING_CARTS</code>, <code>USER_ADDRESSES</code>, <code>ORDERS</code>, and <code>PAYMENT_TRANSACTIONS</code> enforce <code>COUNTRY_CODE = 'BD'</code>.</p>
+          </div>
+        </div>
+        <div class="policy-card">
+          <span class="policy-icon">🪷</span>
+          <div>
+            <h3>Local BD Gateways</h3>
+            <p>Seamless checkout in BDT (৳) via bKash, Nagad, Rocket, SSLCommerz BD Cards, and Cash on Delivery across 8 divisions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collection & Filters -->
+    <section class="collection-section" id="collection">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Curated Heritage &amp; Botanical Archive</span>
+            <h2>Craft &amp; Herbs Showcase</h2>
+          </div>
+          <div class="search-box">
+            <input
+              type="search"
+              id="searchInput"
+              placeholder="Search Jamdani, Moringa, Henna, Turmeric, Beetroot…"
+              aria-label="Search heritage products"
+            />
+          </div>
+        </div>
+
+        <div class="block-jump-bar" aria-label="Jump to product block">
+          <a href="#craft-block" class="block-jump-pill block-jump-pill--craft">
+            <span>Heritage Crafts Block</span>
+            <span class="jump-count" id="craftJumpCount">0</span>
+          </a>
+          <a href="#herbs-block" class="block-jump-pill block-jump-pill--herbs">
+            <span>Herbs &amp; Botanicals Block</span>
+            <span class="jump-count" id="herbsJumpCount">0</span>
+          </a>
+        </div>
+
+        <div class="region-notice-bar hidden" id="nonBdNoticeBar">
+          <div>
+            <strong>Worldwide Museum View Active (<span id="noticeCountryCode">US</span>):</strong>
+            You can freely inspect every piece, material specification, and artisan story.
+            <em>Add to Cart and Product Purchase are restricted to Bangladesh (BD).</em>
+          </div>
+          <button type="button" class="btn-small-light" id="switchBackToBdBtn">
+            Switch to Bangladesh (BD)
+          </button>
+        </div>
+
+        <div class="collection-blocks-stack">
+          <section id="craft-block" class="collection-block collection-block--craft" aria-labelledby="craft-block-heading">
+            <div class="block-header">
+              <div>
+                <span class="section-kicker block-kicker">Block 01 · Artisan Guilds &amp; Handloom</span>
+                <h3 id="craft-block-heading" class="block-title">Heritage Craft Products</h3>
+                <p class="block-subtitle">
+                  Handloom Dhakai Jamdani, Nakshi Kantha, Rajshahi Mulberry Silk, Dhamrai Brassware, Terracotta &amp; Shitalpati.
+                </p>
+              </div>
+              <div class="block-count-pill" id="craftCountPill">0 items</div>
+            </div>
+            <div class="category-pills" id="craftCategoryPills" role="tablist" aria-label="Heritage craft categories"></div>
+            <div class="product-grid" id="craftProductGrid">
+              <div class="loading-state">Loading Bangladeshi craft collection…</div>
+            </div>
+          </section>
+
+          <section id="herbs-block" class="collection-block collection-block--herbs" aria-labelledby="herbs-block-heading">
+            <div class="block-header">
+              <div>
+                <span class="section-kicker block-kicker">Block 02 · Bangladesh Agro Collectives</span>
+                <h3 id="herbs-block-heading" class="block-title">Herbs &amp; Botanical Products</h3>
+                <p class="block-subtitle">
+                  Sun-dried Moringa &amp; Henna leaves, fresh Natore Aloe Vera, Khagrachari hill turmeric, and stone-milled botanical powders.
+                </p>
+              </div>
+              <div class="block-count-pill" id="herbsCountPill">0 items</div>
+            </div>
+            <div class="category-pills" id="herbsCategoryPills" role="tablist" aria-label="Herbs and botanical categories"></div>
+            <div class="product-grid" id="herbsProductGrid">
+              <div class="loading-state">Loading Bangladeshi herbs &amp; botanicals…</div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Artisan Clusters Section -->
+    <section class="origins-section" id="origins">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Geographic Provenance</span>
+            <h2>Heritage Craft &amp; Agro Clusters of Bangladesh</h2>
+          </div>
+        </div>
+        <div class="origins-grid" id="originsGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand-title">SHAMMII'S ARCHIVE</div>
+        <p class="footer-note">
+          Celebrating Bangladeshi craftsmanship worldwide. Cart &amp; purchase operations enforced strictly for Bangladesh (BD).
+        </p>
+      </div>
+      <div class="footer-links">
+        <span>Currency: BDT (৳)</span>
+        <span>·</span>
+        <span>bKash · Nagad · Rocket · COD</span>
+        <span>·</span>
+        <button type="button" class="link-btn" id="footerSchemaBtn">Inspect 10 DB Tables</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Cart Slide-Over Drawer -->
+  <aside class="drawer-backdrop hidden" id="cartBackdrop" aria-hidden="true">
+    <div class="drawer" role="dialog" aria-modal="true" aria-label="Shopping Cart">
+      <div class="drawer-header">
+        <div>
+          <h3>Your Heritage Cart</h3>
+          <p class="drawer-sub" id="cartPolicySub">Bangladesh (BD) Delivery Cart</p>
+        </div>
+        <button type="button" class="icon-close" id="closeCartBtn" aria-label="Close cart">&times;</button>
+      </div>
+      <div class="drawer-body" id="cartBody"></div>
+      <div class="drawer-footer" id="cartFooter"></div>
+    </div>
+  </aside>
+
+  <!-- Product Detail / Story Modal -->
+  <div class="modal-backdrop hidden" id="productModalBackdrop">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-label="Heritage Piece Details">
+      <button type="button" class="icon-close modal-close" id="closeProductModalBtn">&times;</button>
+      <div id="productModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Bangladesh-Only Restriction Modal -->
+  <div class="modal-backdrop hidden" id="bdGateModalBackdrop">
+    <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-label="Bangladesh-Only Purchase Notice">
+      <button type="button" class="icon-close modal-close" id="closeBdGateBtn">&times;</button>
+      <div class="gate-modal-body">
+        <div class="gate-badge">BD-ONLY PURCHASE POLICY</div>
+        <h3>Available Exclusively in Bangladesh (BD)</h3>
+        <p id="bdGateMessage">
+          Your current browsing region is set to an international location. Anyone around the world
+          is welcome to explore our heritage archive, artisan stories, and gallery — however,
+          <strong>Add to Cart and Product Purchases are restricted exclusively to Bangladesh (BD)</strong>.
+        </p>
+        <div class="gate-rules">
+          <div>✓ Worldwide browsing, search, and craft provenance open globally</div>
+          <div>✓ Delivery addresses enforced to Bangladesh's 8 divisions</div>
+          <div>✓ Checkout in BDT (৳) via bKash, Nagad, Rocket, BD Card, or COD</div>
+        </div>
+        <div class="gate-actions">
+          <button type="button" class="btn-primary" id="gateSwitchToBdBtn">
+            Switch Region to Bangladesh (BD)
+          </button>
+          <button type="button" class="btn-outline" id="gateContinueBrowseBtn">
+            Continue Worldwide Browsing
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal (Bangladesh Only) -->
+  <div class="modal-backdrop hidden" id="checkoutModalBackdrop">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-label="Bangladesh Checkout">
+      <button type="button" class="icon-close modal-close" id="closeCheckoutBtn">&times;</button>
+      <div id="checkoutModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (APP_USERS) -->
+  <div class="modal-backdrop hidden" id="authModalBackdrop">
+    <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-label="Account Sign In">
+      <button type="button" class="icon-close modal-close" id="closeAuthBtn">&times;</button>
+      <div id="authModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Orders History Modal -->
+  <div class="modal-backdrop hidden" id="ordersModalBackdrop">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-label="Order History">
+      <button type="button" class="icon-close modal-close" id="closeOrdersBtn">&times;</button>
+      <div id="ordersModalContent"></div>
+    </div>
+  </div>
+
+  <!-- 11-Table Schema Inspector Modal -->
+  <div class="modal-backdrop hidden" id="schemaModalBackdrop">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-label="Database Schema Overview">
+      <button type="button" class="icon-close modal-close" id="closeSchemaBtn">&times;</button>
+      <div id="schemaModalContent"></div>
+    </div>
+  </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
