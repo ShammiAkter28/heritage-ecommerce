@@ -84,7 +84,7 @@ INSERT INTO PRODUCTS (
 ) VALUES (
   (SELECT CATEGORY_ID FROM PRODUCT_CATEGORIES WHERE SLUG = 'terracotta-pottery'),
   'HRT-TER-004', 'Paharpur Relief Hand-Carved Terracotta Amphora', 'paharpur-relief-terracotta-amphora',
-  'Pal Para Pottery Studio', 'Dhamrai, Dhaka District', 'Pala Dynasty 8th Century Inspiration',
+  'Pal Para Pottery Studio', 'Dhamrai, Dhaka District bangladesh', 'Pala Dynasty 8th Century Inspiration',
   'Thrown from mineral-rich alluvial clay and carved while leather-hard with lotus-scroll motifs echoing Paharpur terracotta plaques.',
   'Kiln-fired alluvial Bengal terracotta clay',
   '38 cm height x 24 cm diameter', 4600, 5200, 9, '/images/terracotta-vase.svg', '["/images/terracotta-vase.svg"]', 1, 1

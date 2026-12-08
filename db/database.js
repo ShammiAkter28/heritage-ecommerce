@@ -425,7 +425,7 @@ function seedInitialData(db) {
         'Paharpur Relief Hand-Carved Terracotta Amphora',
         'paharpur-relief-terracotta-amphora',
         'Pal Para Pottery Studio',
-        'Dhamrai, Dhaka District',
+        'Dhamrai, Dhaka District bangladesh, bangladesh',
         'Pala Dynasty 8th Century Inspiration',
         'Thrown from mineral-rich alluvial clay and carved while leather-hard with lotus-scroll motifs echoing the terracotta plaques of Somapura Mahavihara in Paharpur.',
         'Kiln-fired alluvial Bengal terracotta clay, natural mineral slip',
