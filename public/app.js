@@ -532,9 +532,26 @@ async function openCheckoutModal() {
     Mymensingh: ['Mymensingh', 'Jamalpur', 'Netrokona', 'Sherpur']
   };
   const divisions = Object.keys(BD_DISTRICTS_BY_DIVISION);
+  const BD_POSTAL_CODE_BY_DISTRICT = {
+    Dhaka: '1000', Faridpur: '7800', Gazipur: '1700', Gopalganj: '8100', Kishoreganj: '2300',
+    Madaripur: '7900', Manikganj: '1800', Munshiganj: '1500', Narayanganj: '1400', Narsingdi: '1600',
+    Rajbari: '7700', Shariatpur: '8000', Tangail: '1900',
+    Chattogram: '4000', Bandarban: '4600', Brahmanbaria: '3400', Chandpur: '3600', "Cox's Bazar": '4700',
+    Cumilla: '3500', Feni: '3900', Khagrachari: '4400', Lakshmipur: '3700', Noakhali: '3800', Rangamati: '4500',
+    Rajshahi: '6000', Bogura: '5800', Chapainawabganj: '6300', Joypurhat: '5900',
+    Naogaon: '6500', Natore: '6400', Pabna: '6600', Sirajganj: '6700',
+    Khulna: '9000', Bagerhat: '9300', Chuadanga: '7200', Jashore: '7400', Jhenaidah: '7300',
+    Kushtia: '7000', Magura: '7600', Meherpur: '7100', Narail: '7500', Satkhira: '9400',
+    Barishal: '8200', Barguna: '8700', Bhola: '8300', Jhalokati: '8400', Patuakhali: '8600', Pirojpur: '8500',
+    Sylhet: '3100', Habiganj: '3300', Moulvibazar: '3200', Sunamganj: '3000',
+    Rangpur: '5400', Dinajpur: '5200', Gaibandha: '5700', Kurigram: '5600',
+    Lalmonirhat: '5500', Nilphamari: '5300', Panchagarh: '5000', Thakurgaon: '5100',
+    Mymensingh: '2200', Jamalpur: '2000', Netrokona: '2400', Sherpur: '2100'
+  };
   const initialDiv = defaultAddr?.DIVISION && BD_DISTRICTS_BY_DIVISION[defaultAddr.DIVISION] ? defaultAddr.DIVISION : 'Dhaka';
   const initialDistricts = BD_DISTRICTS_BY_DIVISION[initialDiv];
   const initialDist = defaultAddr?.DISTRICT && initialDistricts.includes(defaultAddr.DISTRICT) ? defaultAddr.DISTRICT : initialDistricts[0];
+  const initialPostal = defaultAddr?.POSTAL_CODE || BD_POSTAL_CODE_BY_DISTRICT[initialDist] || '1000';
 
   document.getElementById('checkoutModalContent').innerHTML = `
     <div class="gate-badge">BANGLADESH (BD) EXCLUSIVE CHECKOUT · BDT (৳)</div>
@@ -581,7 +598,7 @@ async function openCheckoutModal() {
         </div>
         <div class="form-field">
           <label>Postal Code (4 Digits)</label>
-          <input name="postalCode" required pattern="\\d{4}" maxlength="4" value="${escapeHtml(defaultAddr?.POSTAL_CODE || '1212')}" placeholder="1212" />
+          <input name="postalCode" id="checkoutPostalCode" required pattern="\\d{4}" maxlength="4" value="${escapeHtml(initialPostal)}" placeholder="1000" />
         </div>
         <div class="form-field full">
           <label>Street Address / House / Road</label>
@@ -630,6 +647,7 @@ async function openCheckoutModal() {
     const div = document.getElementById('checkoutDivision').value;
     const distSelect = document.getElementById('checkoutDistrict');
     const distLabel = document.getElementById('checkoutDistrictLabel');
+    const postalInput = document.getElementById('checkoutPostalCode');
     const list = BD_DISTRICTS_BY_DIVISION[div] || [];
     const current = distSelect.value;
     distLabel.textContent = `District (${div} Division)`;
@@ -639,12 +657,22 @@ async function openCheckoutModal() {
     if (!list.includes(current) && list.length > 0) {
       distSelect.value = list[0];
     }
+    if (postalInput && BD_POSTAL_CODE_BY_DISTRICT[distSelect.value]) {
+      postalInput.value = BD_POSTAL_CODE_BY_DISTRICT[distSelect.value];
+    }
   }
 
   updateSummary();
   document.getElementById('checkoutDivision').addEventListener('change', () => {
     syncDistrictOptions();
     updateSummary();
+  });
+  document.getElementById('checkoutDistrict').addEventListener('change', (e) => {
+    const postalInput = document.getElementById('checkoutPostalCode');
+    const code = BD_POSTAL_CODE_BY_DISTRICT[e.target.value];
+    if (postalInput && code) {
+      postalInput.value = code;
+    }
   });
 
   const walletField = document.getElementById('walletPhoneField');

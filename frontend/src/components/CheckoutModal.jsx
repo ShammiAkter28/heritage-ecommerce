@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch, formatBdt } from '../api/client';
-import { BD_DISTRICTS_BY_DIVISION, BD_DIVISIONS } from '../data/bdLocations';
+import {
+  BD_DISTRICTS_BY_DIVISION,
+  BD_DIVISIONS,
+  BD_POSTAL_CODE_BY_DISTRICT
+} from '../data/bdLocations';
 
 const DIVISIONS = BD_DIVISIONS;
 
@@ -172,10 +176,14 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
                     onChange={(e) => {
                       const nextDiv = e.target.value;
                       const nextDistricts = BD_DISTRICTS_BY_DIVISION[nextDiv] || [];
+                      const nextDistrict = nextDistricts.includes(form.district)
+                        ? form.district
+                        : (nextDistricts[0] || '');
                       setForm({
                         ...form,
                         division: nextDiv,
-                        district: nextDistricts.includes(form.district) ? form.district : (nextDistricts[0] || '')
+                        district: nextDistrict,
+                        postalCode: BD_POSTAL_CODE_BY_DISTRICT[nextDistrict] || form.postalCode
                       });
                     }}
                   >
@@ -189,7 +197,14 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
                   <select
                     required
                     value={form.district}
-                    onChange={(e) => setForm({ ...form, district: e.target.value })}
+                    onChange={(e) => {
+                      const nextDistrict = e.target.value;
+                      setForm({
+                        ...form,
+                        district: nextDistrict,
+                        postalCode: BD_POSTAL_CODE_BY_DISTRICT[nextDistrict] || form.postalCode
+                      });
+                    }}
                   >
                     {(BD_DISTRICTS_BY_DIVISION[form.division] || []).map((dist) => (
                       <option key={dist} value={dist}>{dist}</option>
