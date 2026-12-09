@@ -410,7 +410,7 @@ export default function App() {
             <div className="hero-copy">
               <div className={`hero-eyebrow ${!isBd ? 'worldwide-locked' : ''}`}>
                 {!session
-                  ? 'Connecting to Spring Boot & Oracle 12c…'
+                  ? "Connecting to SHAMMII'S ARCHIVE…"
                   : isBd
                   ? '🇧🇩 Bangladesh (BD) Detected · Add to Cart & Checkout Active (BDT ৳)'
                   : `🌍 Worldwide Showcase (${session.countryName}) · Browse Free · Purchase BD Only`}
@@ -421,8 +421,7 @@ export default function App() {
               </h1>
               <p className="hero-lead">
                 Explore centuries-old Dhakai Jamdani, Jamalpur Nakshi Kantha, Rajshahi Mulberry Silk,
-                and Dhamrai Lost-Wax Brassware from anywhere across the globe. Powered by{' '}
-                <strong>React JS</strong>, <strong>Spring Boot REST API</strong>, and <strong>Oracle 12c</strong>,
+                Dhamrai Lost-Wax Brassware, and pure Bangladeshi agro botanicals from anywhere across the globe —
                 with cart reservation and purchase exclusively enabled inside <strong>Bangladesh (BD)</strong>.
               </p>
               <div className="hero-actions">
@@ -441,8 +440,8 @@ export default function App() {
                   <span>Craft &amp; Agro Categories</span>
                 </div>
                 <div>
-                  <strong>Oracle 12c</strong>
-                  <span>11-Table Schema</span>
+                  <strong>100%</strong>
+                  <span>BD Artisan &amp; Agro Provenance</span>
                 </div>
                 <div>
                   <strong>BD Only</strong>
@@ -479,7 +478,7 @@ export default function App() {
               <span className="policy-icon">🇧🇩</span>
               <div>
                 <h3>Add to Cart &amp; Purchase: Bangladesh Only</h3>
-                <p>Oracle 12c constraints &amp; Spring Boot guards enforce <code>COUNTRY_CODE = &apos;BD&apos;</code> on carts, addresses, orders, and payments.</p>
+                <p>Delivery addresses across 8 divisions, cart reservations, and BDT payments are dedicated exclusively to Bangladesh (BD).</p>
               </div>
             </div>
             <div className="policy-card">
@@ -535,7 +534,7 @@ export default function App() {
           <div>
             <div className="brand-title">SHAMMII&apos;S ARCHIVE</div>
             <p className="footer-note">
-              React JS · Spring Boot REST API · Oracle 12c · Worldwide Showcase, BD-Only Cart &amp; Purchase.
+              Living Heritage &amp; Botanicals of Bengal · Worldwide Showcase · BD-Only Cart &amp; Purchase.
             </p>
           </div>
           <div className="footer-links">

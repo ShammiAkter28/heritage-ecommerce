@@ -211,12 +211,12 @@ export function SchemaModal({ open, schemaData, onClose }) {
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal modal-wide" role="dialog" aria-modal="true" aria-label="Database Schema Overview">
         <button type="button" className="icon-close modal-close" onClick={onClose}>&times;</button>
-        <div className="gate-badge">ORACLE 12C · SPRING BOOT REST API · {tables.length} TABLES</div>
+        <div className="gate-badge">ADMIN DATABASE SCHEMA · {tables.length} CORE TABLES</div>
         <h2 style={{ fontFamily: 'var(--font-serif)', margin: '4px 0 6px' }}>
           Heritage E-Commerce Schema &amp; ERD Inspector
         </h2>
         <p style={{ margin: '0 0 12px', color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
-          Live Oracle 12c schema (<code>database/oracle12c/01_schema_oracle12c.sql</code>) mapped to Spring Data JPA entities with Email + Phone OTP verification and BD-only purchase constraints.
+          Live relational schema with Email + Phone OTP verification, courier zone policies, and Bangladesh-only purchase constraints.
         </p>
         <pre className="erd-diagram">
 {`[APP_USERS] ──┬──< [USER_SESSIONS] ──< [OTP_VERIFICATIONS] (Email + Phone OTP)

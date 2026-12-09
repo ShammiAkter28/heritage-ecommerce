@@ -134,7 +134,7 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
               Dhonnobad! Order {receipt.order.ORDER_NUMBER}
             </h2>
             <p style={{ margin: '0 0 14px' }}>
-              Your handcrafted heritage pieces have been reserved and persisted to Oracle 12c via Spring Boot REST API.
+              Your handcrafted heritage &amp; botanical pieces have been confirmed for Bangladesh delivery.
             </p>
             <div className="detail-meta-list" style={{ background: '#fff' }}>
               <div><strong>Order Number:</strong> {receipt.order.ORDER_NUMBER}</div>
@@ -155,8 +155,7 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
               Complete Your Heritage Order
             </h2>
             <p style={{ margin: '0 0 18px', color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-              Persists verified records into <code>USER_ADDRESSES</code>, <code>ORDERS</code>, <code>ORDER_ITEMS</code>, and{' '}
-              <code>PAYMENT_TRANSACTIONS</code> in Oracle 12c with <code>COUNTRY_CODE = &apos;BD&apos;</code>.
+              Select your Bangladesh division and district across all 64 districts for courier dispatch in BDT (৳).
             </p>
 
             <form onSubmit={handleSubmit}>
