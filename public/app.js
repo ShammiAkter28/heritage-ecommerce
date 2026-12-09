@@ -521,7 +521,20 @@ async function openCheckoutModal() {
   }
 
   const defaultAddr = addresses[0] || null;
-  const divisions = ['Dhaka', 'Chattogram', 'Rajshahi', 'Khulna', 'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh'];
+  const BD_DISTRICTS_BY_DIVISION = {
+    Dhaka: ['Dhaka', 'Faridpur', 'Gazipur', 'Gopalganj', 'Kishoreganj', 'Madaripur', 'Manikganj', 'Munshiganj', 'Narayanganj', 'Narsingdi', 'Rajbari', 'Shariatpur', 'Tangail'],
+    Chattogram: ['Chattogram', 'Bandarban', 'Brahmanbaria', 'Chandpur', "Cox's Bazar", 'Cumilla', 'Feni', 'Khagrachari', 'Lakshmipur', 'Noakhali', 'Rangamati'],
+    Rajshahi: ['Rajshahi', 'Bogura', 'Chapainawabganj', 'Joypurhat', 'Naogaon', 'Natore', 'Pabna', 'Sirajganj'],
+    Khulna: ['Khulna', 'Bagerhat', 'Chuadanga', 'Jashore', 'Jhenaidah', 'Kushtia', 'Magura', 'Meherpur', 'Narail', 'Satkhira'],
+    Barishal: ['Barishal', 'Barguna', 'Bhola', 'Jhalokati', 'Patuakhali', 'Pirojpur'],
+    Sylhet: ['Sylhet', 'Habiganj', 'Moulvibazar', 'Sunamganj'],
+    Rangpur: ['Rangpur', 'Dinajpur', 'Gaibandha', 'Kurigram', 'Lalmonirhat', 'Nilphamari', 'Panchagarh', 'Thakurgaon'],
+    Mymensingh: ['Mymensingh', 'Jamalpur', 'Netrokona', 'Sherpur']
+  };
+  const divisions = Object.keys(BD_DISTRICTS_BY_DIVISION);
+  const initialDiv = defaultAddr?.DIVISION && BD_DISTRICTS_BY_DIVISION[defaultAddr.DIVISION] ? defaultAddr.DIVISION : 'Dhaka';
+  const initialDistricts = BD_DISTRICTS_BY_DIVISION[initialDiv];
+  const initialDist = defaultAddr?.DISTRICT && initialDistricts.includes(defaultAddr.DISTRICT) ? defaultAddr.DISTRICT : initialDistricts[0];
 
   document.getElementById('checkoutModalContent').innerHTML = `
     <div class="gate-badge">BANGLADESH (BD) EXCLUSIVE CHECKOUT · BDT (৳)</div>
@@ -550,14 +563,21 @@ async function openCheckoutModal() {
             ${divisions
               .map(
                 (div) =>
-                  `<option value="${div}" ${defaultAddr?.DIVISION === div ? 'selected' : ''}>${div}</option>`
+                  `<option value="${div}" ${initialDiv === div ? 'selected' : ''}>${div}</option>`
               )
               .join('')}
           </select>
         </div>
         <div class="form-field">
-          <label>District</label>
-          <input name="district" required value="${escapeHtml(defaultAddr?.DISTRICT || 'Dhaka')}" placeholder="e.g. Dhaka, Sylhet, Rajshahi" />
+          <label id="checkoutDistrictLabel">District (${escapeHtml(initialDiv)} Division)</label>
+          <select name="district" id="checkoutDistrict" required>
+            ${initialDistricts
+              .map(
+                (dist) =>
+                  `<option value="${escapeHtml(dist)}" ${initialDist === dist ? 'selected' : ''}>${escapeHtml(dist)}</option>`
+              )
+              .join('')}
+          </select>
         </div>
         <div class="form-field">
           <label>Postal Code (4 Digits)</label>
@@ -606,8 +626,26 @@ async function openCheckoutModal() {
       <div class="summary-line summary-total"><span>Total Payable (BDT)</span><strong>${formatBdt(sub + ship)}</strong></div>
     `;
   }
+  function syncDistrictOptions() {
+    const div = document.getElementById('checkoutDivision').value;
+    const distSelect = document.getElementById('checkoutDistrict');
+    const distLabel = document.getElementById('checkoutDistrictLabel');
+    const list = BD_DISTRICTS_BY_DIVISION[div] || [];
+    const current = distSelect.value;
+    distLabel.textContent = `District (${div} Division)`;
+    distSelect.innerHTML = list
+      .map((d) => `<option value="${escapeHtml(d)}" ${d === current ? 'selected' : ''}>${escapeHtml(d)}</option>`)
+      .join('');
+    if (!list.includes(current) && list.length > 0) {
+      distSelect.value = list[0];
+    }
+  }
+
   updateSummary();
-  document.getElementById('checkoutDivision').addEventListener('change', updateSummary);
+  document.getElementById('checkoutDivision').addEventListener('change', () => {
+    syncDistrictOptions();
+    updateSummary();
+  });
 
   const walletField = document.getElementById('walletPhoneField');
   const toggleWallet = () => {

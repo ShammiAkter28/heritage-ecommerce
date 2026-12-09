@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch, formatBdt } from '../api/client';
+import { BD_DISTRICTS_BY_DIVISION, BD_DIVISIONS } from '../data/bdLocations';
 
-const DIVISIONS = [
-  'Dhaka', 'Chattogram', 'Rajshahi', 'Khulna',
-  'Barishal', 'Sylhet', 'Rangpur', 'Mymensingh'
-];
+const DIVISIONS = BD_DIVISIONS;
 
 const PAYMENTS = [
   { code: 'BKASH', label: 'bKash' },
@@ -37,16 +35,25 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
     apiFetch('/api/addresses')
       .then((res) => {
         const def = (res.addresses || [])[0];
-        setForm((prev) => ({
-          ...prev,
-          recipientName: def?.RECIPIENT_NAME || session?.user?.FULL_NAME || prev.recipientName,
-          phone: def?.PHONE || session?.user?.PHONE || prev.phone,
-          division: def?.DIVISION || prev.division,
-          district: def?.DISTRICT || prev.district,
-          postalCode: def?.POSTAL_CODE || prev.postalCode,
-          streetAddress: def?.STREET_ADDRESS || prev.streetAddress,
-          payerPhone: def?.PHONE || session?.user?.PHONE || prev.payerPhone
-        }));
+        setForm((prev) => {
+          const nextDivision = def?.DIVISION && BD_DISTRICTS_BY_DIVISION[def.DIVISION] ? def.DIVISION : prev.division;
+          const divDistricts = BD_DISTRICTS_BY_DIVISION[nextDivision] || ['Dhaka'];
+          const nextDistrict = def?.DISTRICT && divDistricts.includes(def.DISTRICT)
+            ? def.DISTRICT
+            : divDistricts.includes(prev.district)
+            ? prev.district
+            : divDistricts[0];
+          return {
+            ...prev,
+            recipientName: def?.RECIPIENT_NAME || session?.user?.FULL_NAME || prev.recipientName,
+            phone: def?.PHONE || session?.user?.PHONE || prev.phone,
+            division: nextDivision,
+            district: nextDistrict,
+            postalCode: def?.POSTAL_CODE || prev.postalCode,
+            streetAddress: def?.STREET_ADDRESS || prev.streetAddress,
+            payerPhone: def?.PHONE || session?.user?.PHONE || prev.payerPhone
+          };
+        });
       })
       .catch(() => {});
   }, [open, session]);
@@ -162,7 +169,15 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
                   <select
                     required
                     value={form.division}
-                    onChange={(e) => setForm({ ...form, division: e.target.value })}
+                    onChange={(e) => {
+                      const nextDiv = e.target.value;
+                      const nextDistricts = BD_DISTRICTS_BY_DIVISION[nextDiv] || [];
+                      setForm({
+                        ...form,
+                        division: nextDiv,
+                        district: nextDistricts.includes(form.district) ? form.district : (nextDistricts[0] || '')
+                      });
+                    }}
                   >
                     {DIVISIONS.map((d) => (
                       <option key={d} value={d}>{d}</option>
@@ -170,13 +185,16 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>District</label>
-                  <input
+                  <label>District ({form.division} Division)</label>
+                  <select
                     required
                     value={form.district}
                     onChange={(e) => setForm({ ...form, district: e.target.value })}
-                    placeholder="e.g. Dhaka, Sylhet, Rajshahi"
-                  />
+                  >
+                    {(BD_DISTRICTS_BY_DIVISION[form.division] || []).map((dist) => (
+                      <option key={dist} value={dist}>{dist}</option>
+                    ))}
+                  </select>
                 </div>
                 <div className="form-field">
                   <label>Postal Code (4 Digits)</label>
