@@ -407,7 +407,7 @@ async function seed(prisma) {
       }
     });
 
-    await prisma.userAddress.create({
+      await prisma.userAddress.create({
       data: {
         userId: demoUser.userId,
         recipientName: 'Farhana Rahman',
@@ -418,6 +418,66 @@ async function seed(prisma) {
         streetAddress: 'House 18, Road 71, Gulshan 2',
         countryCode: 'BD',
         isDefault: 1
+      }
+    });
+  }
+
+  const couriersSeed = [
+    { name: 'Steadfast Courier', code: 'STEADFAST', baseChargeBdt: 80, supportsCod: 1, isActive: 1 },
+    { name: 'Pathao Courier', code: 'PATHAO', baseChargeBdt: 90, supportsCod: 1, isActive: 1 },
+    { name: 'RedX Express', code: 'REDX', baseChargeBdt: 120, supportsCod: 1, isActive: 1 },
+    { name: 'Sundarban Courier Service', code: 'SUNDARBAN', baseChargeBdt: 150, supportsCod: 0, isActive: 1 }
+  ];
+  const courierMap = {};
+  for (const c of couriersSeed) {
+    courierMap[c.code] = await prisma.courierService.upsert({
+      where: { code: c.code },
+      update: {},
+      create: c
+    });
+  }
+
+  const zoneSeed = [
+    ['Dhaka', 'Dhaka', '1000'], ['Dhaka', 'Faridpur', '7800'], ['Dhaka', 'Gazipur', '1700'],
+    ['Dhaka', 'Gopalganj', '8100'], ['Dhaka', 'Kishoreganj', '2300'], ['Dhaka', 'Madaripur', '7900'],
+    ['Dhaka', 'Manikganj', '1800'], ['Dhaka', 'Munshiganj', '1500'], ['Dhaka', 'Narayanganj', '1400'],
+    ['Dhaka', 'Narsingdi', '1600'], ['Dhaka', 'Rajbari', '7700'], ['Dhaka', 'Shariatpur', '8000'],
+    ['Dhaka', 'Tangail', '1900'],
+    ['Chattogram', 'Chattogram', '4000'], ['Chattogram', 'Bandarban', '4600'], ['Chattogram', 'Brahmanbaria', '3400'],
+    ['Chattogram', 'Chandpur', '3600'], ['Chattogram', "Cox's Bazar", '4700'], ['Chattogram', 'Cumilla', '3500'],
+    ['Chattogram', 'Feni', '3900'], ['Chattogram', 'Khagrachari', '4400'], ['Chattogram', 'Lakshmipur', '3700'],
+    ['Chattogram', 'Noakhali', '3800'], ['Chattogram', 'Rangamati', '4500'],
+    ['Rajshahi', 'Rajshahi', '6000'], ['Rajshahi', 'Bogura', '5800'], ['Rajshahi', 'Chapainawabganj', '6300'],
+    ['Rajshahi', 'Joypurhat', '5900'], ['Rajshahi', 'Naogaon', '6500'], ['Rajshahi', 'Natore', '6400'],
+    ['Rajshahi', 'Pabna', '6600'], ['Rajshahi', 'Sirajganj', '6700'],
+    ['Khulna', 'Khulna', '9000'], ['Khulna', 'Bagerhat', '9300'], ['Khulna', 'Chuadanga', '7200'],
+    ['Khulna', 'Jashore', '7400'], ['Khulna', 'Jhenaidah', '7300'], ['Khulna', 'Kushtia', '7000'],
+    ['Khulna', 'Magura', '7600'], ['Khulna', 'Meherpur', '7100'], ['Khulna', 'Narail', '7500'],
+    ['Khulna', 'Satkhira', '9400'],
+    ['Barishal', 'Barishal', '8200'], ['Barishal', 'Barguna', '8700'], ['Barishal', 'Bhola', '8300'],
+    ['Barishal', 'Jhalokati', '8400'], ['Barishal', 'Patuakhali', '8600'], ['Barishal', 'Pirojpur', '8500'],
+    ['Sylhet', 'Sylhet', '3100'], ['Sylhet', 'Habiganj', '3300'], ['Sylhet', 'Moulvibazar', '3200'],
+    ['Sylhet', 'Sunamganj', '3000'],
+    ['Rangpur', 'Rangpur', '5400'], ['Rangpur', 'Dinajpur', '5200'], ['Rangpur', 'Gaibandha', '5700'],
+    ['Rangpur', 'Kurigram', '5600'], ['Rangpur', 'Lalmonirhat', '5500'], ['Rangpur', 'Nilphamari', '5300'],
+    ['Rangpur', 'Panchagarh', '5000'], ['Rangpur', 'Thakurgaon', '5100'],
+    ['Mymensingh', 'Mymensingh', '2200'], ['Mymensingh', 'Jamalpur', '2000'],
+    ['Mymensingh', 'Netrokona', '2400'], ['Mymensingh', 'Sherpur', '2100']
+  ];
+  for (const [division, district, postalCode] of zoneSeed) {
+    const isDhakaMetro = division === 'Dhaka' && district === 'Dhaka';
+    await prisma.deliveryZonePolicy.upsert({
+      where: { division_district: { division, district } },
+      update: {},
+      create: {
+        division,
+        district,
+        postalCode,
+        courierId: isDhakaMetro ? courierMap.STEADFAST.courierId : courierMap.REDX.courierId,
+        deliveryChargeBdt: isDhakaMetro ? 80 : 150,
+        freeOverBdt: 15000,
+        policyNote: isDhakaMetro ? 'Dhaka Metro Same/Next-Day Zone' : 'Nationwide Bangladesh Zone',
+        isActive: 1
       }
     });
   }

@@ -250,3 +250,36 @@ model PaymentTransaction {
   @@index([orderId], map: "IDX_PAYMENTS_ORDER")
   @@map("PAYMENT_TRANSACTIONS")
 }
+
+model CourierService {
+  courierId     Int      @id @default(autoincrement()) @map("COURIER_ID")
+  name          String   @unique @map("NAME") @db.VarChar(120)
+  code          String   @unique @map("CODE") @db.VarChar(40)
+  baseChargeBdt Float    @default(120) @map("BASE_CHARGE_BDT")
+  supportsCod   Int      @default(1) @map("SUPPORTS_COD")
+  isActive      Int      @default(1) @map("IS_ACTIVE")
+  createdAt     DateTime @default(now()) @map("CREATED_AT")
+  updatedAt     DateTime @updatedAt @map("UPDATED_AT")
+
+  zones DeliveryZonePolicy[]
+
+  @@map("COURIER_SERVICES")
+}
+
+model DeliveryZonePolicy {
+  zoneId            Int      @id @default(autoincrement()) @map("ZONE_ID")
+  division          String   @map("DIVISION") @db.VarChar(40)
+  district          String   @map("DISTRICT") @db.VarChar(80)
+  postalCode        String   @map("POSTAL_CODE") @db.VarChar(10)
+  courierId         Int?     @map("COURIER_ID")
+  deliveryChargeBdt Float    @default(120) @map("DELIVERY_CHARGE_BDT")
+  freeOverBdt       Float?   @default(15000) @map("FREE_OVER_BDT")
+  policyNote        String?  @map("POLICY_NOTE") @db.VarChar(250)
+  isActive          Int      @default(1) @map("IS_ACTIVE")
+  updatedAt         DateTime @updatedAt @map("UPDATED_AT")
+
+  courier CourierService? @relation(fields: [courierId], references: [courierId], onDelete: SetNull)
+
+  @@unique([division, district], map: "UQ_ZONE_DIV_DIST")
+  @@map("DELIVERY_ZONE_POLICIES")
+}

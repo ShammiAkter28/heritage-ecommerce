@@ -4,6 +4,7 @@ import CartDrawer from './components/CartDrawer';
 import CheckoutModal from './components/CheckoutModal';
 import CollectionBlock from './components/CollectionBlock';
 import OtpStartGate from './components/OtpStartGate';
+import AdminPage from './components/AdminPage';
 import {
   AuthModal,
   BdGateModal,
@@ -50,6 +51,7 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [schemaData, setSchemaData] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const [adminViewOpen, setAdminViewOpen] = useState(false);
 
   const showToast = useCallback((message, isError = false) => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -228,6 +230,30 @@ export default function App() {
     );
   }
 
+  if (adminViewOpen) {
+    return (
+      <>
+        <AdminPage
+          categories={categories}
+          onToast={showToast}
+          onOpenCustomerPage={async () => {
+            setAdminViewOpen(false);
+            const catRes = await apiFetch('/api/categories');
+            setCategories(catRes.categories || []);
+            await Promise.all([loadProducts(searchQuery), refreshCart()]);
+          }}
+        />
+        <div className="toast-container" aria-live="polite">
+          {toasts.map((t) => (
+            <div key={t.id} className={`toast ${t.isError ? 'error' : ''}`}>
+              {t.message}
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <div className="policy-bar">
@@ -273,6 +299,9 @@ export default function App() {
           </nav>
 
           <div className="header-actions">
+            <button type="button" className="btn-outline" onClick={() => setAdminViewOpen(true)}>
+              Admin Level
+            </button>
             <button type="button" className="btn-outline" onClick={() => setAuthOpen(true)}>
               {session?.user
                 ? `${session.emailVerified && session.phoneVerified ? '✓ ' : ''}${session.user.FULL_NAME.split(' ')[0]}`

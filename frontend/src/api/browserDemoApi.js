@@ -1,4 +1,6 @@
-const STORAGE_KEY = 'shammii_archive_gh_demo_v1';
+import { BD_DISTRICTS_BY_DIVISION, BD_POSTAL_CODE_BY_DISTRICT } from '../data/bdLocations.js';
+
+const STORAGE_KEY = 'shammii_archive_gh_demo_v2';
 
 const REGION_PRESETS = {
   BD: { name: 'Bangladesh', ipRegion: 'Dhaka, BD', defaultCurrency: 'BDT' },
@@ -428,6 +430,37 @@ const INITIAL_PRODUCTS = [
   }
 ];
 
+function createInitialCouriers() {
+  return [
+    { COURIER_ID: 1, NAME: 'Steadfast Courier', CODE: 'STEADFAST', BASE_CHARGE_BDT: 80, SUPPORTS_COD: 1, IS_ACTIVE: 1 },
+    { COURIER_ID: 2, NAME: 'Pathao Courier', CODE: 'PATHAO', BASE_CHARGE_BDT: 90, SUPPORTS_COD: 1, IS_ACTIVE: 1 },
+    { COURIER_ID: 3, NAME: 'RedX Express', CODE: 'REDX', BASE_CHARGE_BDT: 120, SUPPORTS_COD: 1, IS_ACTIVE: 1 },
+    { COURIER_ID: 4, NAME: 'Sundarban Courier Service', CODE: 'SUNDARBAN', BASE_CHARGE_BDT: 150, SUPPORTS_COD: 0, IS_ACTIVE: 1 }
+  ];
+}
+
+function createInitialZones() {
+  let zoneId = 1;
+  const rows = [];
+  for (const [division, districts] of Object.entries(BD_DISTRICTS_BY_DIVISION)) {
+    for (const district of districts) {
+      const isDhakaMetro = division === 'Dhaka' && district === 'Dhaka';
+      rows.push({
+        ZONE_ID: zoneId++,
+        DIVISION: division,
+        DISTRICT: district,
+        POSTAL_CODE: BD_POSTAL_CODE_BY_DISTRICT[district] || '1000',
+        COURIER_ID: isDhakaMetro ? 1 : 3,
+        DELIVERY_CHARGE_BDT: isDhakaMetro ? 80 : 150,
+        FREE_OVER_BDT: 15000,
+        POLICY_NOTE: isDhakaMetro ? 'Dhaka Metro Same/Next-Day Zone' : 'Nationwide Bangladesh Zone',
+        IS_ACTIVE: 1
+      });
+    }
+  }
+  return rows;
+}
+
 function createInitialStore() {
   return {
     session: {
@@ -452,7 +485,9 @@ function createInitialStore() {
       }
     ],
     otps: [],
-    products: INITIAL_PRODUCTS.map((p) => ({ ...p })),
+    products: INITIAL_PRODUCTS.map((p) => ({ ...p, IS_ACTIVE: 1 })),
+    couriers: createInitialCouriers(),
+    zones: createInitialZones(),
     cartItems: [],
     addresses: [
       {
@@ -468,7 +503,7 @@ function createInitialStore() {
       }
     ],
     orders: [],
-    nextId: 100
+    nextId: 200
   };
 }
 
@@ -477,7 +512,9 @@ function loadStore() {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.products) && parsed.products.length >= 16) {
+      if (parsed && Array.isArray(parsed.products) && parsed.products.length >= 1) {
+        if (!Array.isArray(parsed.couriers)) parsed.couriers = createInitialCouriers();
+        if (!Array.isArray(parsed.zones)) parsed.zones = createInitialZones();
         return parsed;
       }
     }
@@ -748,7 +785,7 @@ export async function handleBrowserDemoApi(path, options = {}) {
     return {
       categories: INITIAL_CATEGORIES.map((c) => ({
         ...c,
-        PRODUCT_COUNT: store.products.filter((p) => p.CATEGORY_ID === c.CATEGORY_ID).length
+        PRODUCT_COUNT: store.products.filter((p) => p.CATEGORY_ID === c.CATEGORY_ID && p.IS_ACTIVE !== 0).length
       }))
     };
   }
@@ -757,6 +794,7 @@ export async function handleBrowserDemoApi(path, options = {}) {
     const category = url.searchParams.get('category');
     const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
     const list = store.products.filter((p) => {
+      if (p.IS_ACTIVE === 0) return false;
       if (category && category !== 'all' && p.CATEGORY_SLUG !== category) return false;
       if (q) {
         const hay = `${p.NAME} ${p.ARTISAN_NAME} ${p.HERITAGE_ORIGIN} ${p.STORY} ${p.CATEGORY_NAME}`.toLowerCase();
@@ -769,7 +807,7 @@ export async function handleBrowserDemoApi(path, options = {}) {
 
   if (method === 'GET' && pathname.startsWith('/api/products/')) {
     const slug = decodeURIComponent(pathname.slice('/api/products/'.length));
-    const product = store.products.find((p) => p.SLUG === slug);
+    const product = store.products.find((p) => p.SLUG === slug && p.IS_ACTIVE !== 0);
     if (!product) throw apiError(404, 'Heritage piece not found.');
     return { product };
   }
@@ -844,8 +882,18 @@ export async function handleBrowserDemoApi(path, options = {}) {
     if (!isValidBdPhone(addr.phone)) throw apiError(400, 'Enter a valid Bangladesh phone number (e.g. 017XXXXXXXX).');
     if (!/^\d{4}$/.test(String(addr.postalCode || ''))) throw apiError(400, 'Enter a 4-digit Bangladesh postal code.');
 
+    const zonePolicy = store.zones.find(
+      (z) => z.DIVISION.toLowerCase() === String(addr.division || '').toLowerCase() &&
+             z.DISTRICT.toLowerCase() === String(addr.district || '').toLowerCase()
+    );
+    if (zonePolicy && !zonePolicy.IS_ACTIVE) {
+      throw apiError(400, `Delivery to ${addr.district}, ${addr.division} is currently inactive by admin delivery policy.`);
+    }
+
     const subtotal = cart.subtotalBdt;
-    const shipping = calculateShippingBdt(subtotal, addr.division);
+    const shipping = zonePolicy
+      ? (zonePolicy.FREE_OVER_BDT && subtotal >= zonePolicy.FREE_OVER_BDT ? 0 : Number(zonePolicy.DELIVERY_CHARGE_BDT || 0))
+      : calculateShippingBdt(subtotal, addr.division);
     const total = subtotal + shipping;
     const orderNumber = `HRT-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
     const gatewayRef = `${providerMeta.prefix}-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
@@ -906,6 +954,210 @@ export async function handleBrowserDemoApi(path, options = {}) {
     return { orders: store.orders };
   }
 
+  const hydrateZone = (z) => {
+    const c = store.couriers.find((cr) => cr.COURIER_ID === z.COURIER_ID);
+    return {
+      ...z,
+      COURIER_NAME: c?.NAME || null,
+      COURIER_CODE: c?.CODE || null,
+      COURIER_ACTIVE: c?.IS_ACTIVE ?? 1
+    };
+  };
+
+  if (method === 'GET' && pathname === '/api/delivery-zones') {
+    return {
+      zones: store.zones.map(hydrateZone),
+      couriers: store.couriers.filter((c) => c.IS_ACTIVE === 1)
+    };
+  }
+
+  if (method === 'GET' && pathname === '/api/admin/products') {
+    return { products: [...store.products].sort((a, b) => b.PRODUCT_ID - a.PRODUCT_ID) };
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/products') {
+    const cat = INITIAL_CATEGORIES.find((c) => c.CATEGORY_ID === Number(body.categoryId));
+    const name = String(body.name || '').trim();
+    const priceBdt = Number(body.priceBdt);
+    if (!cat || !name || !Number.isFinite(priceBdt) || priceBdt < 0) {
+      throw apiError(400, 'Category, product name, and valid price (BDT) are required.');
+    }
+    const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'product';
+    const newProd = {
+      PRODUCT_ID: store.nextId++,
+      CATEGORY_ID: cat.CATEGORY_ID,
+      CATEGORY_NAME: cat.NAME,
+      CATEGORY_SLUG: cat.SLUG,
+      SKU: String(body.sku || `HRT-ADM-${Math.floor(1000 + Math.random() * 9000)}`).trim().toUpperCase(),
+      NAME: name,
+      SLUG: `${baseSlug}-${Math.floor(100 + Math.random() * 900)}`,
+      ARTISAN_NAME: String(body.artisanName || 'Shammii Heritage Guild').trim(),
+      HERITAGE_ORIGIN: String(body.heritageOrigin || 'Dhaka, Bangladesh').trim(),
+      CRAFT_ERA: String(body.craftEra || 'Curated Archive').trim(),
+      STORY: String(body.story || `${name} curated for SHAMMII'S ARCHIVE.`).trim(),
+      MATERIAL: String(body.material || 'Natural authentic craft / agro grade').trim(),
+      DIMENSIONS: String(body.dimensions || 'Standard unit').trim(),
+      PRICE_BDT: priceBdt,
+      COMPARE_AT_BDT: body.compareAtBdt ? Number(body.compareAtBdt) : null,
+      STOCK_QTY: Math.max(0, Number(body.stockQty ?? 10)),
+      IMAGE_URL: String(body.imageUrl || '/images/jamdani-saree.jpg').trim(),
+      IS_FEATURED: body.isFeatured ? 1 : 0,
+      IS_ACTIVE: body.isActive === undefined ? 1 : body.isActive ? 1 : 0
+    };
+    store.products.unshift(newProd);
+    saveStore(store);
+    return { product: newProd };
+  }
+
+  if (method === 'PATCH' && pathname.startsWith('/api/admin/products/')) {
+    const productId = Number(pathname.slice('/api/admin/products/'.length));
+    const prod = store.products.find((p) => p.PRODUCT_ID === productId);
+    if (!prod) throw apiError(404, 'Product not found.');
+    if (body.name !== undefined) prod.NAME = String(body.name).trim();
+    if (body.categoryId !== undefined) {
+      const cat = INITIAL_CATEGORIES.find((c) => c.CATEGORY_ID === Number(body.categoryId));
+      if (cat) {
+        prod.CATEGORY_ID = cat.CATEGORY_ID;
+        prod.CATEGORY_NAME = cat.NAME;
+        prod.CATEGORY_SLUG = cat.SLUG;
+      }
+    }
+    if (body.priceBdt !== undefined) prod.PRICE_BDT = Number(body.priceBdt);
+    if (body.compareAtBdt !== undefined) prod.COMPARE_AT_BDT = body.compareAtBdt ? Number(body.compareAtBdt) : null;
+    if (body.stockQty !== undefined) prod.STOCK_QTY = Math.max(0, Number(body.stockQty));
+    if (body.heritageOrigin !== undefined) prod.HERITAGE_ORIGIN = String(body.heritageOrigin).trim();
+    if (body.artisanName !== undefined) prod.ARTISAN_NAME = String(body.artisanName).trim();
+    if (body.imageUrl !== undefined) prod.IMAGE_URL = String(body.imageUrl).trim();
+    if (body.isActive !== undefined) prod.IS_ACTIVE = body.isActive ? 1 : 0;
+    saveStore(store);
+    return { product: prod };
+  }
+
+  if (method === 'DELETE' && pathname.startsWith('/api/admin/products/')) {
+    const productId = Number(pathname.slice('/api/admin/products/'.length));
+    const prod = store.products.find((p) => p.PRODUCT_ID === productId);
+    if (!prod) throw apiError(404, 'Product not found.');
+    store.products = store.products.filter((p) => p.PRODUCT_ID !== productId);
+    store.cartItems = store.cartItems.filter((c) => c.PRODUCT_ID !== productId);
+    saveStore(store);
+    return { deleted: true, productId, message: `${prod.NAME} deleted.` };
+  }
+
+  if (method === 'GET' && pathname === '/api/admin/couriers') {
+    return { couriers: store.couriers };
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/couriers') {
+    const name = String(body.name || '').trim();
+    if (!name) throw apiError(400, 'Courier service name is required.');
+    const code = String(body.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')).trim();
+    if (store.couriers.some((c) => c.NAME.toLowerCase() === name.toLowerCase() || c.CODE === code)) {
+      throw apiError(409, 'Courier service name or code already exists.');
+    }
+    const courier = {
+      COURIER_ID: store.nextId++,
+      NAME: name,
+      CODE: code,
+      BASE_CHARGE_BDT: Math.max(0, Number(body.baseChargeBdt ?? 120)),
+      SUPPORTS_COD: body.supportsCod === undefined ? 1 : body.supportsCod ? 1 : 0,
+      IS_ACTIVE: body.isActive === undefined ? 1 : body.isActive ? 1 : 0
+    };
+    store.couriers.push(courier);
+    saveStore(store);
+    return { courier };
+  }
+
+  if (method === 'PATCH' && pathname.startsWith('/api/admin/couriers/')) {
+    const courierId = Number(pathname.slice('/api/admin/couriers/'.length));
+    const c = store.couriers.find((x) => x.COURIER_ID === courierId);
+    if (!c) throw apiError(404, 'Courier not found.');
+    if (body.name !== undefined) c.NAME = String(body.name).trim();
+    if (body.baseChargeBdt !== undefined) c.BASE_CHARGE_BDT = Math.max(0, Number(body.baseChargeBdt));
+    if (body.supportsCod !== undefined) c.SUPPORTS_COD = body.supportsCod ? 1 : 0;
+    if (body.isActive !== undefined) c.IS_ACTIVE = body.isActive ? 1 : 0;
+    saveStore(store);
+    return { courier: c };
+  }
+
+  if (method === 'DELETE' && pathname.startsWith('/api/admin/couriers/')) {
+    const courierId = Number(pathname.slice('/api/admin/couriers/'.length));
+    store.couriers = store.couriers.filter((c) => c.COURIER_ID !== courierId);
+    for (const z of store.zones) {
+      if (z.COURIER_ID === courierId) z.COURIER_ID = null;
+    }
+    saveStore(store);
+    return { deleted: true, courierId };
+  }
+
+  if (method === 'GET' && pathname === '/api/admin/zones') {
+    return { zones: store.zones.map(hydrateZone) };
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/zones') {
+    const division = String(body.division || '').trim();
+    const district = String(body.district || '').trim();
+    const postalCode = String(body.postalCode || '').trim();
+    if (!BD_DIVISIONS.has(division) || !district || !/^\d{4}$/.test(postalCode)) {
+      throw apiError(400, 'Valid Bangladesh division, district, and 4-digit postal code are required.');
+    }
+    let z = store.zones.find((x) => x.DIVISION === division && x.DISTRICT === district);
+    if (z) {
+      z.POSTAL_CODE = postalCode;
+      z.COURIER_ID = body.courierId ? Number(body.courierId) : null;
+      z.DELIVERY_CHARGE_BDT = Math.max(0, Number(body.deliveryChargeBdt ?? 120));
+      z.FREE_OVER_BDT = body.freeOverBdt ? Number(body.freeOverBdt) : null;
+      z.POLICY_NOTE = String(body.policyNote || '').trim() || null;
+      z.IS_ACTIVE = body.isActive === undefined ? 1 : body.isActive ? 1 : 0;
+    } else {
+      z = {
+        ZONE_ID: store.nextId++,
+        DIVISION: division,
+        DISTRICT: district,
+        POSTAL_CODE: postalCode,
+        COURIER_ID: body.courierId ? Number(body.courierId) : null,
+        DELIVERY_CHARGE_BDT: Math.max(0, Number(body.deliveryChargeBdt ?? 120)),
+        FREE_OVER_BDT: body.freeOverBdt ? Number(body.freeOverBdt) : null,
+        POLICY_NOTE: String(body.policyNote || '').trim() || null,
+        IS_ACTIVE: body.isActive === undefined ? 1 : body.isActive ? 1 : 0
+      };
+      store.zones.push(z);
+    }
+    saveStore(store);
+    return { zone: hydrateZone(z) };
+  }
+
+  if (method === 'PATCH' && pathname === '/api/admin/zones/bulk-division') {
+    const division = String(body.division || '').trim();
+    const updated = [];
+    for (const z of store.zones) {
+      if (z.DIVISION === division) {
+        if (body.isActive !== undefined) z.IS_ACTIVE = body.isActive ? 1 : 0;
+        if (body.courierId !== undefined) z.COURIER_ID = body.courierId ? Number(body.courierId) : null;
+        if (body.deliveryChargeBdt !== undefined) z.DELIVERY_CHARGE_BDT = Math.max(0, Number(body.deliveryChargeBdt));
+        updated.push(hydrateZone(z));
+      }
+    }
+    saveStore(store);
+    return { zones: updated };
+  }
+
+  if (method === 'PATCH' && pathname.startsWith('/api/admin/zones/')) {
+    const zoneId = Number(pathname.slice('/api/admin/zones/'.length));
+    const z = store.zones.find((x) => x.ZONE_ID === zoneId);
+    if (!z) throw apiError(404, 'Delivery zone not found.');
+    if (body.postalCode !== undefined) {
+      if (!/^\d{4}$/.test(String(body.postalCode).trim())) throw apiError(400, 'Postal code must be 4 digits.');
+      z.POSTAL_CODE = String(body.postalCode).trim();
+    }
+    if (body.courierId !== undefined) z.COURIER_ID = body.courierId ? Number(body.courierId) : null;
+    if (body.deliveryChargeBdt !== undefined) z.DELIVERY_CHARGE_BDT = Math.max(0, Number(body.deliveryChargeBdt));
+    if (body.freeOverBdt !== undefined) z.FREE_OVER_BDT = body.freeOverBdt ? Number(body.freeOverBdt) : null;
+    if (body.policyNote !== undefined) z.POLICY_NOTE = String(body.policyNote).trim() || null;
+    if (body.isActive !== undefined) z.IS_ACTIVE = body.isActive ? 1 : 0;
+    saveStore(store);
+    return { zone: hydrateZone(z) };
+  }
+
   if (method === 'GET' && pathname === '/api/schema-overview') {
     const t = (tableName, rowCount, cols, foreignKeys = []) => ({
       tableName,
@@ -927,7 +1179,9 @@ export async function handleBrowserDemoApi(path, options = {}) {
         t('CART_ITEMS', store.cartItems.length, ['CART_ITEM_ID', 'CART_ID', 'PRODUCT_ID', 'QUANTITY', 'UNIT_PRICE_BDT'], [fk('CART_ID', 'SHOPPING_CARTS', 'CART_ID'), fk('PRODUCT_ID', 'PRODUCTS', 'PRODUCT_ID')]),
         t('ORDERS', store.orders.length, ['ORDER_ID', 'ORDER_NUMBER', 'USER_ID', 'ADDRESS_ID', 'DELIVERY_COUNTRY_CODE', 'TOTAL_BDT'], [fk('USER_ID', 'APP_USERS', 'USER_ID')]),
         t('ORDER_ITEMS', store.orders.reduce((s, o) => s + o.items.length, 0), ['ORDER_ITEM_ID', 'ORDER_ID', 'PRODUCT_ID', 'QUANTITY', 'LINE_TOTAL_BDT'], [fk('ORDER_ID', 'ORDERS', 'ORDER_ID')]),
-        t('PAYMENT_TRANSACTIONS', store.orders.length, ['TRANSACTION_ID', 'ORDER_ID', 'USER_ID', 'PAYMENT_METHOD', 'GATEWAY_REF', 'AMOUNT_BDT'], [fk('ORDER_ID', 'ORDERS', 'ORDER_ID')])
+        t('PAYMENT_TRANSACTIONS', store.orders.length, ['TRANSACTION_ID', 'ORDER_ID', 'USER_ID', 'PAYMENT_METHOD', 'GATEWAY_REF', 'AMOUNT_BDT'], [fk('ORDER_ID', 'ORDERS', 'ORDER_ID')]),
+        t('COURIER_SERVICES', store.couriers.length, ['COURIER_ID', 'NAME', 'CODE', 'BASE_CHARGE_BDT', 'SUPPORTS_COD', 'IS_ACTIVE']),
+        t('DELIVERY_ZONE_POLICIES', store.zones.length, ['ZONE_ID', 'DIVISION', 'DISTRICT', 'POSTAL_CODE', 'COURIER_ID', 'DELIVERY_CHARGE_BDT', 'IS_ACTIVE'], [fk('COURIER_ID', 'COURIER_SERVICES', 'COURIER_ID')])
       ]
     };
   }

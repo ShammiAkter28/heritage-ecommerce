@@ -19,7 +19,7 @@ async function startTestServer() {
   };
 }
 
-test('All 11 required tables exist and seed heritage data', async () => {
+test('All 13 required tables exist and seed heritage data', async () => {
   const ctx = await startTestServer();
   try {
     const res = await fetch(`${ctx.baseUrl}/api/schema-overview`);
@@ -37,7 +37,9 @@ test('All 11 required tables exist and seed heritage data', async () => {
       'CART_ITEMS',
       'ORDERS',
       'ORDER_ITEMS',
-      'PAYMENT_TRANSACTIONS'
+      'PAYMENT_TRANSACTIONS',
+      'COURIER_SERVICES',
+      'DELIVERY_ZONE_POLICIES'
     ]);
 
     const productsRes = await fetch(`${ctx.baseUrl}/api/products`);
@@ -353,6 +355,107 @@ test('Visitor starts with Email & Phone OTP verification before entering verifie
     const freshSession = await logoutRes.json();
     assert.equal(freshSession.otpVerified, false);
     assert.equal(freshSession.user, null);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Admin can add/inactivate/delete products, add couriers, and map zone charges & active policy', async () => {
+  const ctx = await startTestServer();
+  try {
+    const sessionRes = await fetch(`${ctx.baseUrl}/api/session?country=BD`);
+    const sessionData = await sessionRes.json();
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Session-Token': sessionData.sessionToken
+    };
+
+    // 1. Add a new product via Admin API
+    const { categories } = await (await fetch(`${ctx.baseUrl}/api/categories`, { headers })).json();
+    const createProdRes = await fetch(`${ctx.baseUrl}/api/admin/products`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        categoryId: categories[0].CATEGORY_ID,
+        name: 'Admin Test Neem Powder',
+        priceBdt: 390,
+        stockQty: 25
+      })
+    });
+    assert.equal(createProdRes.status, 201);
+    const { product: newProd } = await createProdRes.json();
+    assert.equal(newProd.IS_ACTIVE, 1);
+
+    // Visible on customer catalog when Active
+    const activeList = await (await fetch(`${ctx.baseUrl}/api/products`, { headers })).json();
+    assert.ok(activeList.products.some((p) => p.PRODUCT_ID === newProd.PRODUCT_ID));
+
+    // Set Inactive -> hidden from customer catalog, still visible in admin products
+    const inactivateRes = await fetch(`${ctx.baseUrl}/api/admin/products/${newProd.PRODUCT_ID}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ isActive: false })
+    });
+    assert.equal(inactivateRes.status, 200);
+    const afterInactivateCustomer = await (await fetch(`${ctx.baseUrl}/api/products`, { headers })).json();
+    assert.equal(afterInactivateCustomer.products.some((p) => p.PRODUCT_ID === newProd.PRODUCT_ID), false);
+    const adminList = await (await fetch(`${ctx.baseUrl}/api/admin/products`, { headers })).json();
+    assert.ok(adminList.products.some((p) => p.PRODUCT_ID === newProd.PRODUCT_ID && p.IS_ACTIVE === 0));
+
+    // Delete product
+    const delRes = await fetch(`${ctx.baseUrl}/api/admin/products/${newProd.PRODUCT_ID}`, { method: 'DELETE', headers });
+    assert.equal(delRes.status, 200);
+
+    // 2. Courier entry + Delivery zone mapping with charge & inactive block
+    const courierRes = await fetch(`${ctx.baseUrl}/api/admin/couriers`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'eCourier Test', baseChargeBdt: 110, supportsCod: true })
+    });
+    assert.equal(courierRes.status, 201);
+    const { courier } = await courierRes.json();
+
+    const { zones } = await (await fetch(`${ctx.baseUrl}/api/admin/zones`, { headers })).json();
+    assert.equal(zones.length, 64);
+    const chapai = zones.find((z) => z.DIVISION === 'Rajshahi' && z.DISTRICT === 'Chapainawabganj');
+    assert.equal(chapai.POSTAL_CODE, '6300');
+
+    const updateZoneRes = await fetch(`${ctx.baseUrl}/api/admin/zones/${chapai.ZONE_ID}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ courierId: courier.COURIER_ID, deliveryChargeBdt: 135, isActive: false })
+    });
+    assert.equal(updateZoneRes.status, 200);
+    const { zone: updatedChapai } = await updateZoneRes.json();
+    assert.equal(updatedChapai.DELIVERY_CHARGE_BDT, 135);
+    assert.equal(updatedChapai.COURIER_NAME, 'eCourier Test');
+    assert.equal(updatedChapai.IS_ACTIVE, 0);
+
+    // Checkout to inactive zone is rejected
+    const { products } = await (await fetch(`${ctx.baseUrl}/api/products`, { headers })).json();
+    await fetch(`${ctx.baseUrl}/api/cart/items`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ productId: products[0].PRODUCT_ID, quantity: 1 })
+    });
+    const blockedCheckout = await fetch(`${ctx.baseUrl}/api/checkout`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        deliveryCountryCode: 'BD',
+        paymentMethod: 'COD',
+        address: {
+          countryCode: 'BD',
+          recipientName: 'Shammi',
+          phone: '01711223344',
+          division: 'Rajshahi',
+          district: 'Chapainawabganj',
+          postalCode: '6300',
+          streetAddress: 'Main Road'
+        }
+      })
+    });
+    assert.equal(blockedCheckout.status, 400);
   } finally {
     await ctx.close();
   }

@@ -138,11 +138,13 @@ function createMockPrisma() {
       count: async () => 0
     },
     orderItem: { count: async () => 0 },
-    paymentTransaction: { updateMany: async () => {}, count: async () => 0 }
+    paymentTransaction: { updateMany: async () => {}, count: async () => 0 },
+    courierService: { count: async () => 4 },
+    deliveryZonePolicy: { count: async () => 64 }
   };
 }
 
-test('Prisma Express backend serves health, OTP flow, BD restriction, and 11-table schema overview', async () => {
+test('Prisma Express backend serves health, OTP flow, BD restriction, and 13-table schema overview', async () => {
   const { app } = createApp(createMockPrisma());
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -155,7 +157,7 @@ test('Prisma Express backend serves health, OTP flow, BD restriction, and 11-tab
     assert.equal(health.database, 'PostgreSQL + Prisma ORM');
 
     const schema = await (await fetch(`${baseUrl}/api/schema-overview`)).json();
-    assert.equal(schema.tables.length, 11);
+    assert.equal(schema.tables.length, 13);
 
     const sessionRes = await fetch(`${baseUrl}/api/session?country=US`);
     const session = await sessionRes.json();

@@ -28,6 +28,7 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
     notes: ''
   });
   const [paymentMethod, setPaymentMethod] = useState('BKASH');
+  const [zones, setZones] = useState([]);
   const [receipt, setReceipt] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -36,9 +37,14 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
       setReceipt(null);
       return;
     }
-    apiFetch('/api/addresses')
-      .then((res) => {
-        const def = (res.addresses || [])[0];
+    Promise.all([
+      apiFetch('/api/addresses').catch(() => ({ addresses: [] })),
+      apiFetch('/api/delivery-zones').catch(() => ({ zones: [] }))
+    ])
+      .then(([addrRes, zoneRes]) => {
+        const zoneList = zoneRes.zones || [];
+        setZones(zoneList);
+        const def = (addrRes.addresses || [])[0];
         setForm((prev) => {
           const nextDivision = def?.DIVISION && BD_DISTRICTS_BY_DIVISION[def.DIVISION] ? def.DIVISION : prev.division;
           const divDistricts = BD_DISTRICTS_BY_DIVISION[nextDivision] || ['Dhaka'];
@@ -47,13 +53,14 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
             : divDistricts.includes(prev.district)
             ? prev.district
             : divDistricts[0];
+          const matchedZone = zoneList.find((z) => z.DIVISION === nextDivision && z.DISTRICT === nextDistrict);
           return {
             ...prev,
             recipientName: def?.RECIPIENT_NAME || session?.user?.FULL_NAME || prev.recipientName,
             phone: def?.PHONE || session?.user?.PHONE || prev.phone,
             division: nextDivision,
             district: nextDistrict,
-            postalCode: def?.POSTAL_CODE || prev.postalCode,
+            postalCode: def?.POSTAL_CODE || matchedZone?.POSTAL_CODE || BD_POSTAL_CODE_BY_DISTRICT[nextDistrict] || prev.postalCode,
             streetAddress: def?.STREET_ADDRESS || prev.streetAddress,
             payerPhone: def?.PHONE || session?.user?.PHONE || prev.payerPhone
           };
@@ -64,8 +71,16 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
 
   if (!open) return null;
 
+  const zoneLookup = (div, dist) =>
+    zones.find((z) => z.DIVISION === div && z.DISTRICT === dist) || null;
+  const selectedZone = zoneLookup(form.division, form.district);
+  const zoneInactive = selectedZone ? selectedZone.IS_ACTIVE === 0 : false;
   const subtotal = Number(cart?.subtotalBdt || 0);
-  const shipping = subtotal >= 15000 ? 0 : form.division === 'Dhaka' ? 80 : 150;
+  const freeThreshold = selectedZone?.FREE_OVER_BDT ?? 15000;
+  const baseZoneCharge = selectedZone
+    ? Number(selectedZone.DELIVERY_CHARGE_BDT || 0)
+    : (form.division === 'Dhaka' && form.district === 'Dhaka' ? 80 : 150);
+  const shipping = freeThreshold && subtotal >= freeThreshold ? 0 : baseZoneCharge;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -179,11 +194,12 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
                       const nextDistrict = nextDistricts.includes(form.district)
                         ? form.district
                         : (nextDistricts[0] || '');
+                      const z = zoneLookup(nextDiv, nextDistrict);
                       setForm({
                         ...form,
                         division: nextDiv,
                         district: nextDistrict,
-                        postalCode: BD_POSTAL_CODE_BY_DISTRICT[nextDistrict] || form.postalCode
+                        postalCode: z?.POSTAL_CODE || BD_POSTAL_CODE_BY_DISTRICT[nextDistrict] || form.postalCode
                       });
                     }}
                   >
@@ -199,16 +215,23 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
                     value={form.district}
                     onChange={(e) => {
                       const nextDistrict = e.target.value;
+                      const z = zoneLookup(form.division, nextDistrict);
                       setForm({
                         ...form,
                         district: nextDistrict,
-                        postalCode: BD_POSTAL_CODE_BY_DISTRICT[nextDistrict] || form.postalCode
+                        postalCode: z?.POSTAL_CODE || BD_POSTAL_CODE_BY_DISTRICT[nextDistrict] || form.postalCode
                       });
                     }}
                   >
-                    {(BD_DISTRICTS_BY_DIVISION[form.division] || []).map((dist) => (
-                      <option key={dist} value={dist}>{dist}</option>
-                    ))}
+                    {(BD_DISTRICTS_BY_DIVISION[form.division] || []).map((dist) => {
+                      const z = zoneLookup(form.division, dist);
+                      const paused = z && z.IS_ACTIVE === 0;
+                      return (
+                        <option key={dist} value={dist}>
+                          {dist}{paused ? ' (Delivery Inactive)' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
                 <div className="form-field">
@@ -283,17 +306,24 @@ export default function CheckoutModal({ open, cart, session, onClose, onOrderCom
                   <strong>{formatBdt(subtotal)}</strong>
                 </div>
                 <div className="summary-line">
-                  <span>Bangladesh Courier ({form.division})</span>
-                  <strong>{shipping === 0 ? 'Free' : formatBdt(shipping)}</strong>
+                  <span>
+                    Courier ({selectedZone?.COURIER_NAME || 'Bangladesh Courier'} · {form.district})
+                  </span>
+                  <strong>{zoneInactive ? 'Inactive Zone' : shipping === 0 ? 'Free' : formatBdt(shipping)}</strong>
                 </div>
+                {zoneInactive && (
+                  <div style={{ color: 'var(--terracotta-dark)', fontSize: '0.82rem', fontWeight: 600, marginBottom: 6 }}>
+                    Delivery to {form.district}, {form.division} is currently inactive in Admin Zone Policy. Please choose an active district.
+                  </div>
+                )}
                 <div className="summary-line summary-total">
                   <span>Total Payable (BDT)</span>
                   <strong>{formatBdt(subtotal + shipping)}</strong>
                 </div>
               </div>
 
-              <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={submitting}>
-                {submitting ? 'Processing BD Checkout…' : 'Confirm Order & Pay in BDT'}
+              <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={submitting || zoneInactive}>
+                {zoneInactive ? 'Selected Delivery Zone Inactive' : submitting ? 'Processing BD Checkout…' : 'Confirm Order & Pay in BDT'}
               </button>
             </form>
           </>

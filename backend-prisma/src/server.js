@@ -1033,9 +1033,21 @@ function createApp(prismaClient = new PrismaClient()) {
       });
     }
 
+    const zonePolicy = await prisma.deliveryZonePolicy.findUnique({
+      where: { division_district: { division: addressRow.division, district: addressRow.district } },
+      include: { courier: true }
+    });
+    if (zonePolicy && !zonePolicy.isActive) {
+      return res.status(400).json({
+        error: `Delivery to ${addressRow.district}, ${addressRow.division} is currently inactive by admin delivery policy.`
+      });
+    }
+
     const addressSnapshot = mapAddressRow(addressRow);
     const subtotalBdt = cart.subtotalBdt;
-    const shippingFeeBdt = calculateShippingBdt(subtotalBdt, addressRow.division);
+    const shippingFeeBdt = zonePolicy
+      ? (zonePolicy.freeOverBdt && subtotalBdt >= zonePolicy.freeOverBdt ? 0 : Number(zonePolicy.deliveryChargeBdt || 0))
+      : calculateShippingBdt(subtotalBdt, addressRow.division);
     const totalBdt = subtotalBdt + shippingFeeBdt;
     const orderNumber = `HRT-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
     const gatewayRef = `${providerMeta.prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
@@ -1191,6 +1203,266 @@ function createApp(prismaClient = new PrismaClient()) {
     });
   }));
 
+  function mapCourierRow(c) {
+    return {
+      COURIER_ID: c.courierId,
+      NAME: c.name,
+      CODE: c.code,
+      BASE_CHARGE_BDT: c.baseChargeBdt,
+      SUPPORTS_COD: c.supportsCod,
+      IS_ACTIVE: c.isActive,
+      CREATED_AT: c.createdAt,
+      UPDATED_AT: c.updatedAt
+    };
+  }
+
+  function mapZoneRow(z) {
+    return {
+      ZONE_ID: z.zoneId,
+      DIVISION: z.division,
+      DISTRICT: z.district,
+      POSTAL_CODE: z.postalCode,
+      COURIER_ID: z.courierId,
+      COURIER_NAME: z.courier?.name || null,
+      COURIER_CODE: z.courier?.code || null,
+      COURIER_ACTIVE: z.courier?.isActive ?? 1,
+      DELIVERY_CHARGE_BDT: z.deliveryChargeBdt,
+      FREE_OVER_BDT: z.freeOverBdt,
+      POLICY_NOTE: z.policyNote,
+      IS_ACTIVE: z.isActive,
+      UPDATED_AT: z.updatedAt
+    };
+  }
+
+  app.get('/api/delivery-zones', asyncRoute(async (_req, res) => {
+    const [zones, couriers] = await Promise.all([
+      prisma.deliveryZonePolicy.findMany({
+        include: { courier: true },
+        orderBy: [{ division: 'asc' }, { district: 'asc' }]
+      }),
+      prisma.courierService.findMany({
+        where: { isActive: 1 },
+        orderBy: [{ baseChargeBdt: 'asc' }, { name: 'asc' }]
+      })
+    ]);
+    res.json({ zones: zones.map(mapZoneRow), couriers: couriers.map(mapCourierRow) });
+  }));
+
+  app.get('/api/admin/products', asyncRoute(async (_req, res) => {
+    const products = await prisma.product.findMany({
+      include: { category: true },
+      orderBy: { productId: 'desc' }
+    });
+    res.json({ products: products.map(mapProductRow) });
+  }));
+
+  app.post('/api/admin/products', asyncRoute(async (req, res) => {
+    const body = req.body || {};
+    const categoryId = Number(body.categoryId);
+    const name = String(body.name || '').trim();
+    const priceBdt = Number(body.priceBdt);
+    if (!categoryId || !name || !Number.isFinite(priceBdt) || priceBdt < 0) {
+      return res.status(400).json({ error: 'Category, product name, and valid price (BDT) are required.' });
+    }
+    const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'product';
+    const imageUrl = String(body.imageUrl || '/images/jamdani-saree.jpg').trim();
+    const created = await prisma.product.create({
+      data: {
+        categoryId,
+        sku: String(body.sku || `HRT-ADM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase(),
+        name,
+        slug: String(body.slug || `${baseSlug}-${crypto.randomInt(100, 999)}`).trim(),
+        artisanName: String(body.artisanName || 'Shammii Heritage Guild').trim(),
+        heritageOrigin: String(body.heritageOrigin || 'Dhaka, Bangladesh').trim(),
+        craftEra: String(body.craftEra || 'Curated Archive').trim(),
+        story: String(body.story || `${name} curated for SHAMMII'S ARCHIVE.`).trim(),
+        material: String(body.material || 'Natural authentic craft / agro grade').trim(),
+        dimensions: String(body.dimensions || 'Standard unit').trim(),
+        priceBdt,
+        compareAtBdt: body.compareAtBdt ? Number(body.compareAtBdt) : null,
+        stockQty: Math.max(0, Number(body.stockQty ?? 10)),
+        imageUrl,
+        galleryJson: JSON.stringify([imageUrl]),
+        isFeatured: body.isFeatured ? 1 : 0,
+        bdOnlyPurchase: 1,
+        isActive: body.isActive === undefined ? 1 : body.isActive ? 1 : 0
+      },
+      include: { category: true }
+    });
+    res.status(201).json({ product: mapProductRow(created) });
+  }));
+
+  app.patch('/api/admin/products/:id', asyncRoute(async (req, res) => {
+    const productId = Number(req.params.id);
+    const existing = await prisma.product.findUnique({ where: { productId } });
+    if (!existing) return res.status(404).json({ error: 'Product not found.' });
+    const body = req.body || {};
+    const updated = await prisma.product.update({
+      where: { productId },
+      data: {
+        ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
+        ...(body.categoryId !== undefined ? { categoryId: Number(body.categoryId) } : {}),
+        ...(body.priceBdt !== undefined ? { priceBdt: Number(body.priceBdt) } : {}),
+        ...(body.compareAtBdt !== undefined ? { compareAtBdt: body.compareAtBdt ? Number(body.compareAtBdt) : null } : {}),
+        ...(body.stockQty !== undefined ? { stockQty: Math.max(0, Number(body.stockQty)) } : {}),
+        ...(body.heritageOrigin !== undefined ? { heritageOrigin: String(body.heritageOrigin).trim() } : {}),
+        ...(body.artisanName !== undefined ? { artisanName: String(body.artisanName).trim() } : {}),
+        ...(body.imageUrl !== undefined ? { imageUrl: String(body.imageUrl).trim() } : {}),
+        ...(body.isActive !== undefined ? { isActive: body.isActive ? 1 : 0 } : {})
+      },
+      include: { category: true }
+    });
+    res.json({ product: mapProductRow(updated) });
+  }));
+
+  app.delete('/api/admin/products/:id', asyncRoute(async (req, res) => {
+    const productId = Number(req.params.id);
+    const existing = await prisma.product.findUnique({ where: { productId } });
+    if (!existing) return res.status(404).json({ error: 'Product not found.' });
+    await prisma.cartItem.deleteMany({ where: { productId } });
+    const orderRefs = await prisma.orderItem.count({ where: { productId } });
+    if (orderRefs > 0) {
+      await prisma.product.update({ where: { productId }, data: { isActive: 0 } });
+      return res.json({
+        deleted: false,
+        archived: true,
+        message: `${existing.name} has existing order history, so it was marked Inactive.`
+      });
+    }
+    await prisma.product.delete({ where: { productId } });
+    res.json({ deleted: true, productId, message: `${existing.name} deleted.` });
+  }));
+
+  app.get('/api/admin/couriers', asyncRoute(async (_req, res) => {
+    const couriers = await prisma.courierService.findMany({ orderBy: { courierId: 'asc' } });
+    res.json({ couriers: couriers.map(mapCourierRow) });
+  }));
+
+  app.post('/api/admin/couriers', asyncRoute(async (req, res) => {
+    const body = req.body || {};
+    const name = String(body.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Courier service name is required.' });
+    const code = String(body.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')).trim();
+    const dup = await prisma.courierService.findFirst({ where: { OR: [{ name }, { code }] } });
+    if (dup) return res.status(409).json({ error: 'Courier service name or code already exists.' });
+    const created = await prisma.courierService.create({
+      data: {
+        name,
+        code,
+        baseChargeBdt: Math.max(0, Number(body.baseChargeBdt ?? 120)),
+        supportsCod: body.supportsCod === undefined ? 1 : body.supportsCod ? 1 : 0,
+        isActive: body.isActive === undefined ? 1 : body.isActive ? 1 : 0
+      }
+    });
+    res.status(201).json({ courier: mapCourierRow(created) });
+  }));
+
+  app.patch('/api/admin/couriers/:id', asyncRoute(async (req, res) => {
+    const courierId = Number(req.params.id);
+    const existing = await prisma.courierService.findUnique({ where: { courierId } });
+    if (!existing) return res.status(404).json({ error: 'Courier not found.' });
+    const body = req.body || {};
+    const updated = await prisma.courierService.update({
+      where: { courierId },
+      data: {
+        ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
+        ...(body.baseChargeBdt !== undefined ? { baseChargeBdt: Math.max(0, Number(body.baseChargeBdt)) } : {}),
+        ...(body.supportsCod !== undefined ? { supportsCod: body.supportsCod ? 1 : 0 } : {}),
+        ...(body.isActive !== undefined ? { isActive: body.isActive ? 1 : 0 } : {})
+      }
+    });
+    res.json({ courier: mapCourierRow(updated) });
+  }));
+
+  app.delete('/api/admin/couriers/:id', asyncRoute(async (req, res) => {
+    const courierId = Number(req.params.id);
+    await prisma.courierService.delete({ where: { courierId } });
+    res.json({ deleted: true, courierId });
+  }));
+
+  app.get('/api/admin/zones', asyncRoute(async (_req, res) => {
+    const zones = await prisma.deliveryZonePolicy.findMany({
+      include: { courier: true },
+      orderBy: [{ division: 'asc' }, { district: 'asc' }]
+    });
+    res.json({ zones: zones.map(mapZoneRow) });
+  }));
+
+  app.post('/api/admin/zones', asyncRoute(async (req, res) => {
+    const body = req.body || {};
+    const division = String(body.division || '').trim();
+    const district = String(body.district || '').trim();
+    const postalCode = String(body.postalCode || '').trim();
+    if (!BD_DIVISIONS.has(division) || !district || !/^\d{4}$/.test(postalCode)) {
+      return res.status(400).json({ error: 'Valid Bangladesh division, district, and 4-digit postal code are required.' });
+    }
+    const zone = await prisma.deliveryZonePolicy.upsert({
+      where: { division_district: { division, district } },
+      update: {
+        postalCode,
+        courierId: body.courierId ? Number(body.courierId) : null,
+        deliveryChargeBdt: Math.max(0, Number(body.deliveryChargeBdt ?? 120)),
+        freeOverBdt: body.freeOverBdt ? Number(body.freeOverBdt) : null,
+        policyNote: String(body.policyNote || '').trim() || null,
+        isActive: body.isActive === undefined ? 1 : body.isActive ? 1 : 0
+      },
+      create: {
+        division,
+        district,
+        postalCode,
+        courierId: body.courierId ? Number(body.courierId) : null,
+        deliveryChargeBdt: Math.max(0, Number(body.deliveryChargeBdt ?? 120)),
+        freeOverBdt: body.freeOverBdt ? Number(body.freeOverBdt) : null,
+        policyNote: String(body.policyNote || '').trim() || null,
+        isActive: body.isActive === undefined ? 1 : body.isActive ? 1 : 0
+      },
+      include: { courier: true }
+    });
+    res.json({ zone: mapZoneRow(zone) });
+  }));
+
+  app.patch('/api/admin/zones/bulk-division', asyncRoute(async (req, res) => {
+    const body = req.body || {};
+    const division = String(body.division || '').trim();
+    if (!BD_DIVISIONS.has(division)) return res.status(400).json({ error: 'Valid Bangladesh division is required.' });
+    await prisma.deliveryZonePolicy.updateMany({
+      where: { division },
+      data: {
+        ...(body.isActive !== undefined ? { isActive: body.isActive ? 1 : 0 } : {}),
+        ...(body.courierId !== undefined ? { courierId: body.courierId ? Number(body.courierId) : null } : {}),
+        ...(body.deliveryChargeBdt !== undefined ? { deliveryChargeBdt: Math.max(0, Number(body.deliveryChargeBdt)) } : {})
+      }
+    });
+    const zones = await prisma.deliveryZonePolicy.findMany({
+      where: { division },
+      include: { courier: true },
+      orderBy: { district: 'asc' }
+    });
+    res.json({ zones: zones.map(mapZoneRow) });
+  }));
+
+  app.patch('/api/admin/zones/:id', asyncRoute(async (req, res) => {
+    const zoneId = Number(req.params.id);
+    const existing = await prisma.deliveryZonePolicy.findUnique({ where: { zoneId } });
+    if (!existing) return res.status(404).json({ error: 'Delivery zone not found.' });
+    const body = req.body || {};
+    const postalCode = body.postalCode !== undefined ? String(body.postalCode).trim() : existing.postalCode;
+    if (!/^\d{4}$/.test(postalCode)) return res.status(400).json({ error: 'Postal code must be 4 digits.' });
+    const updated = await prisma.deliveryZonePolicy.update({
+      where: { zoneId },
+      data: {
+        postalCode,
+        ...(body.courierId !== undefined ? { courierId: body.courierId ? Number(body.courierId) : null } : {}),
+        ...(body.deliveryChargeBdt !== undefined ? { deliveryChargeBdt: Math.max(0, Number(body.deliveryChargeBdt)) } : {}),
+        ...(body.freeOverBdt !== undefined ? { freeOverBdt: body.freeOverBdt ? Number(body.freeOverBdt) : null } : {}),
+        ...(body.policyNote !== undefined ? { policyNote: String(body.policyNote).trim() || null } : {}),
+        ...(body.isActive !== undefined ? { isActive: body.isActive ? 1 : 0 } : {})
+      },
+      include: { courier: true }
+    });
+    res.json({ zone: mapZoneRow(updated) });
+  }));
+
   app.get('/api/schema-overview', asyncRoute(async (_req, res) => {
     const [
       usersCount,
@@ -1203,7 +1475,9 @@ function createApp(prismaClient = new PrismaClient()) {
       cartItemsCount,
       ordersCount,
       orderItemsCount,
-      paymentsCount
+      paymentsCount,
+      couriersCount,
+      zonesCount
     ] = await Promise.all([
       prisma.appUser.count(),
       prisma.userSession.count(),
@@ -1215,7 +1489,9 @@ function createApp(prismaClient = new PrismaClient()) {
       prisma.cartItem.count(),
       prisma.order.count(),
       prisma.orderItem.count(),
-      prisma.paymentTransaction.count()
+      prisma.paymentTransaction.count(),
+      prisma.courierService.count(),
+      prisma.deliveryZonePolicy.count()
     ]);
 
     const t = (tableName, rowCount, cols, foreignKeys = []) => ({
@@ -1264,6 +1540,10 @@ function createApp(prismaClient = new PrismaClient()) {
         t('PAYMENT_TRANSACTIONS', paymentsCount, ['TRANSACTION_ID', 'ORDER_ID', 'USER_ID', 'PAYMENT_METHOD', 'GATEWAY_REF', 'AMOUNT_BDT'], [
           fk('ORDER_ID', 'ORDERS', 'ORDER_ID'),
           fk('USER_ID', 'APP_USERS', 'USER_ID')
+        ]),
+        t('COURIER_SERVICES', couriersCount, ['COURIER_ID', 'NAME', 'CODE', 'BASE_CHARGE_BDT', 'SUPPORTS_COD', 'IS_ACTIVE']),
+        t('DELIVERY_ZONE_POLICIES', zonesCount, ['ZONE_ID', 'DIVISION', 'DISTRICT', 'POSTAL_CODE', 'COURIER_ID', 'DELIVERY_CHARGE_BDT', 'IS_ACTIVE'], [
+          fk('COURIER_ID', 'COURIER_SERVICES', 'COURIER_ID')
         ])
       ]
     });

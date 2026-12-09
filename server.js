@@ -49,7 +49,9 @@ const TABLE_NAMES = [
   'CART_ITEMS',
   'ORDERS',
   'ORDER_ITEMS',
-  'PAYMENT_TRANSACTIONS'
+  'PAYMENT_TRANSACTIONS',
+  'COURIER_SERVICES',
+  'DELIVERY_ZONE_POLICIES'
 ];
 
 const MIME_TYPES = {
@@ -1012,8 +1014,23 @@ function createApp(dbPath) {
             addressRecord = db.prepare('SELECT * FROM USER_ADDRESSES WHERE ADDRESS_ID = ?').get(addrInsert.lastInsertRowid);
           }
 
+          const zonePolicy = db.prepare(`
+            SELECT z.*, cs.NAME AS COURIER_NAME, cs.IS_ACTIVE AS COURIER_ACTIVE
+            FROM DELIVERY_ZONE_POLICIES z
+            LEFT JOIN COURIER_SERVICES cs ON cs.COURIER_ID = z.COURIER_ID
+            WHERE LOWER(z.DIVISION) = LOWER(?) AND LOWER(z.DISTRICT) = LOWER(?)
+          `).get(addressRecord.DIVISION, addressRecord.DISTRICT);
+
+          if (zonePolicy && !zonePolicy.IS_ACTIVE) {
+            return sendJson(res, 400, {
+              error: `Delivery to ${addressRecord.DISTRICT}, ${addressRecord.DIVISION} is currently inactive by admin delivery policy.`
+            });
+          }
+
           const subtotalBdt = cart.subtotalBdt;
-          const shippingFeeBdt = calculateShippingBdt(subtotalBdt, addressRecord.DIVISION);
+          const shippingFeeBdt = zonePolicy
+            ? (zonePolicy.FREE_OVER_BDT && subtotalBdt >= zonePolicy.FREE_OVER_BDT ? 0 : Number(zonePolicy.DELIVERY_CHARGE_BDT || 0))
+            : calculateShippingBdt(subtotalBdt, addressRecord.DIVISION);
           const totalBdt = subtotalBdt + shippingFeeBdt;
           const orderNumber = `HRT-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
           const gatewayRef = `${providerMeta.prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
@@ -1134,6 +1151,284 @@ function createApp(dbPath) {
           }));
 
           return sendJson(res, 200, { orders: hydrated });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/delivery-zones') {
+          const zones = db.prepare(`
+            SELECT z.*, cs.NAME AS COURIER_NAME, cs.CODE AS COURIER_CODE, cs.IS_ACTIVE AS COURIER_ACTIVE
+            FROM DELIVERY_ZONE_POLICIES z
+            LEFT JOIN COURIER_SERVICES cs ON cs.COURIER_ID = z.COURIER_ID
+            ORDER BY z.DIVISION ASC, z.DISTRICT ASC
+          `).all();
+          const couriers = db.prepare(`
+            SELECT * FROM COURIER_SERVICES WHERE IS_ACTIVE = 1 ORDER BY BASE_CHARGE_BDT ASC, NAME ASC
+          `).all();
+          return sendJson(res, 200, { zones, couriers });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/products') {
+          const products = db.prepare(`
+            SELECT p.*, c.NAME AS CATEGORY_NAME, c.SLUG AS CATEGORY_SLUG
+            FROM PRODUCTS p
+            JOIN PRODUCT_CATEGORIES c ON c.CATEGORY_ID = p.CATEGORY_ID
+            ORDER BY p.PRODUCT_ID DESC
+          `).all();
+          return sendJson(res, 200, { products });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/admin/products') {
+          const body = await readJsonBody(req);
+          const categoryId = Number(body.categoryId);
+          const name = String(body.name || '').trim();
+          const priceBdt = Number(body.priceBdt);
+          const compareAtBdt = body.compareAtBdt ? Number(body.compareAtBdt) : null;
+          const stockQty = Math.max(0, Number(body.stockQty ?? 10));
+          const artisanName = String(body.artisanName || 'Shammii Heritage Guild').trim();
+          const heritageOrigin = String(body.heritageOrigin || 'Dhaka, Bangladesh').trim();
+          const craftEra = String(body.craftEra || 'Curated Archive').trim();
+          const material = String(body.material || 'Natural authentic craft / agro grade').trim();
+          const dimensions = String(body.dimensions || 'Standard unit').trim();
+          const story = String(body.story || `${name} curated for SHAMMII'S ARCHIVE.`).trim();
+          const imageUrl = String(body.imageUrl || '/images/jamdani-saree.jpg').trim();
+          const isActive = body.isActive === undefined ? 1 : body.isActive ? 1 : 0;
+
+          if (!categoryId || !name || !Number.isFinite(priceBdt) || priceBdt < 0) {
+            return sendJson(res, 400, { error: 'Category, product name, and valid price (BDT) are required.' });
+          }
+
+          const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'product';
+          const uniqueSuffix = crypto.randomInt(100, 999);
+          const slug = String(body.slug || `${baseSlug}-${uniqueSuffix}`).trim();
+          const sku = String(body.sku || `HRT-ADM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase();
+
+          const inserted = db.prepare(`
+            INSERT INTO PRODUCTS (
+              CATEGORY_ID, SKU, NAME, SLUG, ARTISAN_NAME, HERITAGE_ORIGIN, CRAFT_ERA, STORY,
+              MATERIAL, DIMENSIONS, PRICE_BDT, COMPARE_AT_BDT, STOCK_QTY, IMAGE_URL, GALLERY_JSON,
+              IS_FEATURED, BD_ONLY_PURCHASE, IS_ACTIVE
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+          `).run(
+            categoryId, sku, name, slug, artisanName, heritageOrigin, craftEra, story,
+            material, dimensions, priceBdt, compareAtBdt, stockQty, imageUrl, JSON.stringify([imageUrl]),
+            body.isFeatured ? 1 : 0, isActive
+          );
+
+          const product = db.prepare(`
+            SELECT p.*, c.NAME AS CATEGORY_NAME, c.SLUG AS CATEGORY_SLUG
+            FROM PRODUCTS p JOIN PRODUCT_CATEGORIES c ON c.CATEGORY_ID = p.CATEGORY_ID
+            WHERE p.PRODUCT_ID = ?
+          `).get(inserted.lastInsertRowid);
+          return sendJson(res, 201, { product });
+        }
+
+        if (req.method === 'PATCH' && pathname.startsWith('/api/admin/products/')) {
+          const productId = Number(pathname.slice('/api/admin/products/'.length));
+          const existing = db.prepare('SELECT * FROM PRODUCTS WHERE PRODUCT_ID = ?').get(productId);
+          if (!existing) return sendJson(res, 404, { error: 'Product not found.' });
+
+          const body = await readJsonBody(req);
+          const name = body.name !== undefined ? String(body.name).trim() : existing.NAME;
+          const categoryId = body.categoryId !== undefined ? Number(body.categoryId) : existing.CATEGORY_ID;
+          const priceBdt = body.priceBdt !== undefined ? Number(body.priceBdt) : existing.PRICE_BDT;
+          const compareAtBdt = body.compareAtBdt !== undefined ? (body.compareAtBdt ? Number(body.compareAtBdt) : null) : existing.COMPARE_AT_BDT;
+          const stockQty = body.stockQty !== undefined ? Math.max(0, Number(body.stockQty)) : existing.STOCK_QTY;
+          const heritageOrigin = body.heritageOrigin !== undefined ? String(body.heritageOrigin).trim() : existing.HERITAGE_ORIGIN;
+          const artisanName = body.artisanName !== undefined ? String(body.artisanName).trim() : existing.ARTISAN_NAME;
+          const imageUrl = body.imageUrl !== undefined ? String(body.imageUrl).trim() : existing.IMAGE_URL;
+          const isActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : existing.IS_ACTIVE;
+
+          db.prepare(`
+            UPDATE PRODUCTS
+            SET NAME = ?, CATEGORY_ID = ?, PRICE_BDT = ?, COMPARE_AT_BDT = ?, STOCK_QTY = ?,
+                HERITAGE_ORIGIN = ?, ARTISAN_NAME = ?, IMAGE_URL = ?, IS_ACTIVE = ?
+            WHERE PRODUCT_ID = ?
+          `).run(name, categoryId, priceBdt, compareAtBdt, stockQty, heritageOrigin, artisanName, imageUrl, isActive, productId);
+
+          const product = db.prepare(`
+            SELECT p.*, c.NAME AS CATEGORY_NAME, c.SLUG AS CATEGORY_SLUG
+            FROM PRODUCTS p JOIN PRODUCT_CATEGORIES c ON c.CATEGORY_ID = p.CATEGORY_ID
+            WHERE p.PRODUCT_ID = ?
+          `).get(productId);
+          return sendJson(res, 200, { product });
+        }
+
+        if (req.method === 'DELETE' && pathname.startsWith('/api/admin/products/')) {
+          const productId = Number(pathname.slice('/api/admin/products/'.length));
+          const existing = db.prepare('SELECT * FROM PRODUCTS WHERE PRODUCT_ID = ?').get(productId);
+          if (!existing) return sendJson(res, 404, { error: 'Product not found.' });
+
+          const orderRefs = db.prepare('SELECT COUNT(*) AS cnt FROM ORDER_ITEMS WHERE PRODUCT_ID = ?').get(productId).cnt;
+          db.prepare('DELETE FROM CART_ITEMS WHERE PRODUCT_ID = ?').run(productId);
+          if (orderRefs > 0) {
+            db.prepare('UPDATE PRODUCTS SET IS_ACTIVE = 0 WHERE PRODUCT_ID = ?').run(productId);
+            return sendJson(res, 200, {
+              deleted: false,
+              archived: true,
+              message: `${existing.NAME} has existing order history, so it was marked Inactive instead of permanently deleted.`
+            });
+          }
+          db.prepare('DELETE FROM PRODUCTS WHERE PRODUCT_ID = ?').run(productId);
+          return sendJson(res, 200, { deleted: true, productId, message: `${existing.NAME} deleted.` });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/couriers') {
+          const couriers = db.prepare('SELECT * FROM COURIER_SERVICES ORDER BY COURIER_ID ASC').all();
+          return sendJson(res, 200, { couriers });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/admin/couriers') {
+          const body = await readJsonBody(req);
+          const name = String(body.name || '').trim();
+          const code = String(body.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')).trim();
+          const baseChargeBdt = Math.max(0, Number(body.baseChargeBdt ?? 120));
+          const supportsCod = body.supportsCod === undefined ? 1 : body.supportsCod ? 1 : 0;
+          const isActive = body.isActive === undefined ? 1 : body.isActive ? 1 : 0;
+
+          if (!name) return sendJson(res, 400, { error: 'Courier service name is required.' });
+          const dup = db.prepare('SELECT COURIER_ID FROM COURIER_SERVICES WHERE LOWER(NAME) = LOWER(?) OR UPPER(CODE) = UPPER(?)').get(name, code);
+          if (dup) return sendJson(res, 409, { error: 'Courier service name or code already exists.' });
+
+          const inserted = db.prepare(`
+            INSERT INTO COURIER_SERVICES (NAME, CODE, BASE_CHARGE_BDT, SUPPORTS_COD, IS_ACTIVE)
+            VALUES (?, ?, ?, ?, ?)
+          `).run(name, code, baseChargeBdt, supportsCod, isActive);
+          const courier = db.prepare('SELECT * FROM COURIER_SERVICES WHERE COURIER_ID = ?').get(inserted.lastInsertRowid);
+          return sendJson(res, 201, { courier });
+        }
+
+        if (req.method === 'PATCH' && pathname.startsWith('/api/admin/couriers/')) {
+          const courierId = Number(pathname.slice('/api/admin/couriers/'.length));
+          const existing = db.prepare('SELECT * FROM COURIER_SERVICES WHERE COURIER_ID = ?').get(courierId);
+          if (!existing) return sendJson(res, 404, { error: 'Courier not found.' });
+
+          const body = await readJsonBody(req);
+          const name = body.name !== undefined ? String(body.name).trim() : existing.NAME;
+          const baseChargeBdt = body.baseChargeBdt !== undefined ? Math.max(0, Number(body.baseChargeBdt)) : existing.BASE_CHARGE_BDT;
+          const supportsCod = body.supportsCod !== undefined ? (body.supportsCod ? 1 : 0) : existing.SUPPORTS_COD;
+          const isActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : existing.IS_ACTIVE;
+
+          db.prepare(`
+            UPDATE COURIER_SERVICES
+            SET NAME = ?, BASE_CHARGE_BDT = ?, SUPPORTS_COD = ?, IS_ACTIVE = ?, UPDATED_AT = datetime('now')
+            WHERE COURIER_ID = ?
+          `).run(name, baseChargeBdt, supportsCod, isActive, courierId);
+          const courier = db.prepare('SELECT * FROM COURIER_SERVICES WHERE COURIER_ID = ?').get(courierId);
+          return sendJson(res, 200, { courier });
+        }
+
+        if (req.method === 'DELETE' && pathname.startsWith('/api/admin/couriers/')) {
+          const courierId = Number(pathname.slice('/api/admin/couriers/'.length));
+          db.prepare('DELETE FROM COURIER_SERVICES WHERE COURIER_ID = ?').run(courierId);
+          return sendJson(res, 200, { deleted: true, courierId });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/zones') {
+          const zones = db.prepare(`
+            SELECT z.*, cs.NAME AS COURIER_NAME, cs.CODE AS COURIER_CODE
+            FROM DELIVERY_ZONE_POLICIES z
+            LEFT JOIN COURIER_SERVICES cs ON cs.COURIER_ID = z.COURIER_ID
+            ORDER BY z.DIVISION ASC, z.DISTRICT ASC
+          `).all();
+          return sendJson(res, 200, { zones });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/admin/zones') {
+          const body = await readJsonBody(req);
+          const division = String(body.division || '').trim();
+          const district = String(body.district || '').trim();
+          const postalCode = String(body.postalCode || '').trim();
+          const courierId = body.courierId ? Number(body.courierId) : null;
+          const deliveryChargeBdt = Math.max(0, Number(body.deliveryChargeBdt ?? 120));
+          const freeOverBdt = body.freeOverBdt !== undefined && body.freeOverBdt !== '' && body.freeOverBdt !== null ? Number(body.freeOverBdt) : null;
+          const policyNote = String(body.policyNote || '').trim() || null;
+          const isActive = body.isActive === undefined ? 1 : body.isActive ? 1 : 0;
+
+          if (!BD_DIVISIONS.has(division) || !district || !/^\d{4}$/.test(postalCode)) {
+            return sendJson(res, 400, { error: 'Valid Bangladesh division, district, and 4-digit postal code are required.' });
+          }
+
+          db.prepare(`
+            INSERT INTO DELIVERY_ZONE_POLICIES (
+              DIVISION, DISTRICT, POSTAL_CODE, COURIER_ID, DELIVERY_CHARGE_BDT, FREE_OVER_BDT, POLICY_NOTE, IS_ACTIVE, UPDATED_AT
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            ON CONFLICT(DIVISION, DISTRICT) DO UPDATE SET
+              POSTAL_CODE = excluded.POSTAL_CODE,
+              COURIER_ID = excluded.COURIER_ID,
+              DELIVERY_CHARGE_BDT = excluded.DELIVERY_CHARGE_BDT,
+              FREE_OVER_BDT = excluded.FREE_OVER_BDT,
+              POLICY_NOTE = excluded.POLICY_NOTE,
+              IS_ACTIVE = excluded.IS_ACTIVE,
+              UPDATED_AT = datetime('now')
+          `).run(division, district, postalCode, courierId, deliveryChargeBdt, freeOverBdt, policyNote, isActive);
+
+          const zone = db.prepare(`
+            SELECT z.*, cs.NAME AS COURIER_NAME, cs.CODE AS COURIER_CODE
+            FROM DELIVERY_ZONE_POLICIES z LEFT JOIN COURIER_SERVICES cs ON cs.COURIER_ID = z.COURIER_ID
+            WHERE z.DIVISION = ? AND z.DISTRICT = ?
+          `).get(division, district);
+          return sendJson(res, 200, { zone });
+        }
+
+        if (req.method === 'PATCH' && pathname === '/api/admin/zones/bulk-division') {
+          const body = await readJsonBody(req);
+          const division = String(body.division || '').trim();
+          if (!BD_DIVISIONS.has(division)) {
+            return sendJson(res, 400, { error: 'Valid Bangladesh division is required.' });
+          }
+          if (body.isActive !== undefined) {
+            db.prepare("UPDATE DELIVERY_ZONE_POLICIES SET IS_ACTIVE = ?, UPDATED_AT = datetime('now') WHERE DIVISION = ?").run(
+              body.isActive ? 1 : 0,
+              division
+            );
+          }
+          if (body.courierId !== undefined) {
+            db.prepare("UPDATE DELIVERY_ZONE_POLICIES SET COURIER_ID = ?, UPDATED_AT = datetime('now') WHERE DIVISION = ?").run(
+              body.courierId ? Number(body.courierId) : null,
+              division
+            );
+          }
+          if (body.deliveryChargeBdt !== undefined) {
+            db.prepare("UPDATE DELIVERY_ZONE_POLICIES SET DELIVERY_CHARGE_BDT = ?, UPDATED_AT = datetime('now') WHERE DIVISION = ?").run(
+              Math.max(0, Number(body.deliveryChargeBdt)),
+              division
+            );
+          }
+          const zones = db.prepare(`
+            SELECT z.*, cs.NAME AS COURIER_NAME, cs.CODE AS COURIER_CODE
+            FROM DELIVERY_ZONE_POLICIES z LEFT JOIN COURIER_SERVICES cs ON cs.COURIER_ID = z.COURIER_ID
+            WHERE z.DIVISION = ? ORDER BY z.DISTRICT ASC
+          `).all(division);
+          return sendJson(res, 200, { zones });
+        }
+
+        if (req.method === 'PATCH' && pathname.startsWith('/api/admin/zones/')) {
+          const zoneId = Number(pathname.slice('/api/admin/zones/'.length));
+          const existing = db.prepare('SELECT * FROM DELIVERY_ZONE_POLICIES WHERE ZONE_ID = ?').get(zoneId);
+          if (!existing) return sendJson(res, 404, { error: 'Delivery zone not found.' });
+
+          const body = await readJsonBody(req);
+          const postalCode = body.postalCode !== undefined ? String(body.postalCode).trim() : existing.POSTAL_CODE;
+          if (!/^\d{4}$/.test(postalCode)) {
+            return sendJson(res, 400, { error: 'Postal code must be 4 digits.' });
+          }
+          const courierId = body.courierId !== undefined ? (body.courierId ? Number(body.courierId) : null) : existing.COURIER_ID;
+          const deliveryChargeBdt = body.deliveryChargeBdt !== undefined ? Math.max(0, Number(body.deliveryChargeBdt)) : existing.DELIVERY_CHARGE_BDT;
+          const freeOverBdt = body.freeOverBdt !== undefined ? (body.freeOverBdt ? Number(body.freeOverBdt) : null) : existing.FREE_OVER_BDT;
+          const policyNote = body.policyNote !== undefined ? (String(body.policyNote).trim() || null) : existing.POLICY_NOTE;
+          const isActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : existing.IS_ACTIVE;
+
+          db.prepare(`
+            UPDATE DELIVERY_ZONE_POLICIES
+            SET POSTAL_CODE = ?, COURIER_ID = ?, DELIVERY_CHARGE_BDT = ?, FREE_OVER_BDT = ?, POLICY_NOTE = ?, IS_ACTIVE = ?, UPDATED_AT = datetime('now')
+            WHERE ZONE_ID = ?
+          `).run(postalCode, courierId, deliveryChargeBdt, freeOverBdt, policyNote, isActive, zoneId);
+
+          const zone = db.prepare(`
+            SELECT z.*, cs.NAME AS COURIER_NAME, cs.CODE AS COURIER_CODE
+            FROM DELIVERY_ZONE_POLICIES z LEFT JOIN COURIER_SERVICES cs ON cs.COURIER_ID = z.COURIER_ID
+            WHERE z.ZONE_ID = ?
+          `).get(zoneId);
+          return sendJson(res, 200, { zone });
         }
 
         if (req.method === 'GET' && pathname === '/api/schema-overview') {
