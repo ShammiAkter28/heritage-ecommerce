@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch, resolveImageUrl } from './api/client';
 import CartDrawer from './components/CartDrawer';
 import CheckoutModal from './components/CheckoutModal';
-import CollectionBlock from './components/CollectionBlock';
+import ShopCatalogSection from './components/ShopCatalogSection';
 import OtpStartGate from './components/OtpStartGate';
 import AdminPage from './components/AdminPage';
 import {
@@ -36,8 +36,9 @@ export default function App() {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [cart, setCart] = useState({ items: [], itemCount: 0, subtotalBdt: 0, canPurchase: true });
-  const [activeCraftCategory, setActiveCraftCategory] = useState('all');
-  const [activeHerbsCategory, setActiveHerbsCategory] = useState('all');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
+  const [selectedSubQuery, setSelectedSubQuery] = useState('');
+  const [browseMenuOpen, setBrowseMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [cartOpen, setCartOpen] = useState(false);
@@ -93,36 +94,6 @@ export default function App() {
     }, 180);
     return () => clearTimeout(timer);
   }, [searchQuery, loadProducts]);
-
-  const craftCategories = useMemo(
-    () => categories.filter((c) => !isHerbsCategory(c.SLUG)),
-    [categories]
-  );
-
-  const herbsCategories = useMemo(
-    () => categories.filter((c) => isHerbsCategory(c.SLUG)),
-    [categories]
-  );
-
-  const craftProducts = useMemo(
-    () =>
-      products.filter(
-        (p) =>
-          !isHerbsCategory(p.CATEGORY_SLUG) &&
-          (activeCraftCategory === 'all' || p.CATEGORY_SLUG === activeCraftCategory)
-      ),
-    [products, activeCraftCategory]
-  );
-
-  const herbsProducts = useMemo(
-    () =>
-      products.filter(
-        (p) =>
-          isHerbsCategory(p.CATEGORY_SLUG) &&
-          (activeHerbsCategory === 'all' || p.CATEGORY_SLUG === activeHerbsCategory)
-      ),
-    [products, activeHerbsCategory]
-  );
 
   const isBd = Boolean(session?.canPurchase);
   const viewCurrency = session?.viewCurrency || 'BDT';
@@ -291,8 +262,24 @@ export default function App() {
           </a>
 
           <nav className="main-nav" aria-label="Primary">
-            <a href="#craft-block">Heritage Crafts</a>
-            <a href="#herbs-block">Herbs &amp; Botanicals</a>
+            <a
+              href="#craft-block"
+              onClick={() => {
+                setSelectedCategoryFilter('all');
+                setSelectedSubQuery('');
+              }}
+            >
+              Heritage Crafts
+            </a>
+            <a
+              href="#herbs-block"
+              onClick={() => {
+                setSelectedCategoryFilter('all');
+                setSelectedSubQuery('');
+              }}
+            >
+              Herbs &amp; Botanicals
+            </a>
             <a href="#origins">Artisan Clusters</a>
             <button type="button" className="nav-btn" onClick={handleOpenSchema}>DB Schema</button>
             <button type="button" className="nav-btn" onClick={handleOpenOrders}>Orders</button>
@@ -321,6 +308,100 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      <div className="browse-bar">
+        <div className="container browse-bar-inner">
+          <div className="browse-dropdown-wrap">
+            <button
+              type="button"
+              className="browse-cat-btn"
+              aria-expanded={browseMenuOpen}
+              onClick={() => setBrowseMenuOpen((v) => !v)}
+            >
+              <span>☰ Browse Categories</span>
+              <span>{browseMenuOpen ? '⌃' : '⌄'}</span>
+            </button>
+            {browseMenuOpen && (
+              <div className="browse-dropdown" role="menu">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategoryFilter('all');
+                    setSelectedSubQuery('');
+                    setBrowseMenuOpen(false);
+                    document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                >
+                  <span>All Heritage &amp; Agro Products</span>
+                  <span>({products.length})</span>
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.SLUG}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategoryFilter(cat.SLUG);
+                      setSelectedSubQuery('');
+                      setBrowseMenuOpen(false);
+                      document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                  >
+                    <span>{cat.NAME}</span>
+                    <span>({cat.PRODUCT_COUNT})</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="browse-quick-links">
+            <button
+              type="button"
+              className={selectedCategoryFilter === 'all' ? 'active' : ''}
+              onClick={() => {
+                setSelectedCategoryFilter('all');
+                setSelectedSubQuery('');
+                document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            >
+              All Archive
+            </button>
+            <button
+              type="button"
+              className={selectedCategoryFilter === 'group:fashion' ? 'active' : ''}
+              onClick={() => {
+                setSelectedCategoryFilter('group:fashion');
+                setSelectedSubQuery('');
+                document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            >
+              Fashion &amp; Textiles
+            </button>
+            <button
+              type="button"
+              className={selectedCategoryFilter === 'group:crafts' ? 'active' : ''}
+              onClick={() => {
+                setSelectedCategoryFilter('group:crafts');
+                setSelectedSubQuery('');
+                document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            >
+              Artisan Crafts
+            </button>
+            <button
+              type="button"
+              className={selectedCategoryFilter === 'group:agro' ? 'active' : ''}
+              onClick={() => {
+                setSelectedCategoryFilter('group:agro');
+                setSelectedSubQuery('');
+                document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            >
+              Herbs &amp; Agro Botanicals
+            </button>
+          </div>
+        </div>
+      </div>
 
       <main id="top">
         <section className="hero">
@@ -410,91 +491,22 @@ export default function App() {
           </div>
         </section>
 
-        <section className="collection-section" id="collection">
-          <div className="container">
-            <div className="section-header">
-              <div>
-                <span className="section-kicker">Curated Heritage &amp; Botanical Archive</span>
-                <h2>Craft &amp; Herbs Showcase</h2>
-              </div>
-              <div className="search-box">
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search Jamdani, Moringa, Henna, Turmeric, Beetroot…"
-                  aria-label="Search heritage products"
-                />
-              </div>
-            </div>
-
-            <div className="block-jump-bar" aria-label="Jump to product block">
-              <a href="#craft-block" className="block-jump-pill block-jump-pill--craft">
-                <span>Heritage Crafts Block</span>
-                <span className="jump-count">{craftProducts.length}</span>
-              </a>
-              <a href="#herbs-block" className="block-jump-pill block-jump-pill--herbs">
-                <span>Herbs &amp; Botanicals Block</span>
-                <span className="jump-count">{herbsProducts.length}</span>
-              </a>
-            </div>
-
-            {!isBd && session && (
-              <div className="region-notice-bar">
-                <div>
-                  <strong>Worldwide Museum View Active ({session.countryName} ({session.countryCode})):</strong> You can
-                  freely inspect every piece, material specification, and artisan story.{' '}
-                  <em>Add to Cart and Product Purchase are restricted to Bangladesh (BD).</em>
-                </div>
-                <button type="button" className="btn-small-light" onClick={() => switchRegion('BD')}>
-                  Switch to Bangladesh (BD)
-                </button>
-              </div>
-            )}
-
-            <div className="collection-blocks-stack">
-              <CollectionBlock
-                id="craft-block"
-                variant="craft"
-                kicker="Block 01 · Artisan Guilds & Handloom"
-                title="Heritage Craft Products"
-                subtitle="Handloom Dhakai Jamdani, Nakshi Kantha, Rajshahi Mulberry Silk, Dhamrai Brassware, Terracotta & Shitalpati."
-                allLabel="All Crafts"
-                artisanPrefix="Crafted by"
-                inspectLabel="Craft Story"
-                emptyMessage="No heritage craft pieces matched your filter."
-                categories={craftCategories}
-                activeCategory={activeCraftCategory}
-                onSelectCategory={setActiveCraftCategory}
-                products={craftProducts}
-                isBd={isBd}
-                viewCurrency={viewCurrency}
-                onInspect={handleInspectProduct}
-                onAddToCart={handleAddToCart}
-              />
-
-              <CollectionBlock
-                id="herbs-block"
-                variant="herbs"
-                kicker="Block 02 · Bangladesh Agro Collectives"
-                title="Herbs & Botanical Products"
-                subtitle="Sun-dried Moringa & Henna leaves, fresh Natore Aloe Vera, Khagrachari hill turmeric, and stone-milled botanical powders."
-                allLabel="All Herbs & Botanicals"
-                artisanPrefix="Harvested / Milled by"
-                inspectLabel="Botanical Story"
-                emptyMessage="No herbs or botanical products matched your filter."
-                categories={herbsCategories}
-                activeCategory={activeHerbsCategory}
-                onSelectCategory={setActiveHerbsCategory}
-                products={herbsProducts}
-                isBd={isBd}
-                viewCurrency={viewCurrency}
-                onInspect={handleInspectProduct}
-                onAddToCart={handleAddToCart}
-              />
-            </div>
-          </div>
-        </section>
+        <ShopCatalogSection
+          categories={categories}
+          products={products}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedCategoryFilter={selectedCategoryFilter}
+          onSelectCategoryFilter={setSelectedCategoryFilter}
+          selectedSubQuery={selectedSubQuery}
+          onSelectSubQuery={setSelectedSubQuery}
+          isBd={isBd}
+          viewCurrency={viewCurrency}
+          session={session}
+          onSwitchToBd={() => switchRegion('BD')}
+          onInspectProduct={handleInspectProduct}
+          onAddToCart={handleAddToCart}
+        />
 
         <section className="origins-section" id="origins">
           <div className="container">
