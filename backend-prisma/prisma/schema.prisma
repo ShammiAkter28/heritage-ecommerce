@@ -1,0 +1,252 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AppUser {
+  userId          Int       @id @default(autoincrement()) @map("USER_ID")
+  fullName        String    @map("FULL_NAME") @db.VarChar(150)
+  email           String    @unique @map("EMAIL") @db.VarChar(180)
+  phone           String?   @map("PHONE") @db.VarChar(20)
+  emailVerified   Int       @default(0) @map("EMAIL_VERIFIED")
+  phoneVerified   Int       @default(0) @map("PHONE_VERIFIED")
+  emailVerifiedAt DateTime? @map("EMAIL_VERIFIED_AT")
+  phoneVerifiedAt DateTime? @map("PHONE_VERIFIED_AT")
+  passwordHash    String    @map("PASSWORD_HASH") @db.VarChar(255)
+  countryCode     String    @default("BD") @map("COUNTRY_CODE") @db.VarChar(2)
+  role            String    @default("CUSTOMER") @map("ROLE") @db.VarChar(20)
+  isActive        Int       @default(1) @map("IS_ACTIVE")
+  createdAt       DateTime  @default(now()) @map("CREATED_AT")
+  updatedAt       DateTime  @updatedAt @map("UPDATED_AT")
+
+  sessions         UserSession[]
+  otpVerifications OtpVerification[]
+  addresses        UserAddress[]
+  carts            ShoppingCart[]
+  orders           Order[]
+  payments         PaymentTransaction[]
+
+  @@map("APP_USERS")
+}
+
+model UserSession {
+  sessionId     Int       @id @default(autoincrement()) @map("SESSION_ID")
+  sessionToken  String    @unique @map("SESSION_TOKEN") @db.VarChar(128)
+  userId        Int?      @map("USER_ID")
+  countryCode   String    @default("BD") @map("COUNTRY_CODE") @db.VarChar(2)
+  viewCurrency  String    @default("BDT") @map("VIEW_CURRENCY") @db.VarChar(3)
+  ipRegion      String    @default("Dhaka, BD") @map("IP_REGION") @db.VarChar(100)
+  userAgent     String?   @map("USER_AGENT") @db.VarChar(300)
+  otpVerified   Int       @default(0) @map("OTP_VERIFIED")
+  emailVerified Int       @default(0) @map("EMAIL_VERIFIED")
+  phoneVerified Int       @default(0) @map("PHONE_VERIFIED")
+  otpVerifiedAt DateTime? @map("OTP_VERIFIED_AT")
+  loginAt       DateTime? @map("LOGIN_AT")
+  lastActiveAt  DateTime  @default(now()) @map("LAST_ACTIVE_AT")
+  isRevoked     Int       @default(0) @map("IS_REVOKED")
+  expiresAt     DateTime  @map("EXPIRES_AT")
+  createdAt     DateTime  @default(now()) @map("CREATED_AT")
+  updatedAt     DateTime  @updatedAt @map("UPDATED_AT")
+
+  user             AppUser?          @relation(fields: [userId], references: [userId], onDelete: SetNull)
+  otpVerifications OtpVerification[]
+  carts            ShoppingCart[]
+  orders           Order[]
+
+  @@index([userId], map: "IDX_SESSIONS_USER")
+  @@map("USER_SESSIONS")
+}
+
+model OtpVerification {
+  otpId         Int       @id @default(autoincrement()) @map("OTP_ID")
+  sessionId     Int       @map("SESSION_ID")
+  userId        Int?      @map("USER_ID")
+  fullName      String    @map("FULL_NAME") @db.VarChar(150)
+  email         String    @map("EMAIL") @db.VarChar(180)
+  phone         String    @map("PHONE") @db.VarChar(20)
+  emailOtpHash  String    @map("EMAIL_OTP_HASH") @db.VarChar(255)
+  phoneOtpHash  String    @map("PHONE_OTP_HASH") @db.VarChar(255)
+  emailVerified Int       @default(0) @map("EMAIL_VERIFIED")
+  phoneVerified Int       @default(0) @map("PHONE_VERIFIED")
+  attempts      Int       @default(0) @map("ATTEMPTS")
+  maxAttempts   Int       @default(5) @map("MAX_ATTEMPTS")
+  status        String    @default("PENDING") @map("STATUS") @db.VarChar(20)
+  expiresAt     DateTime  @map("EXPIRES_AT")
+  verifiedAt    DateTime? @map("VERIFIED_AT")
+  createdAt     DateTime  @default(now()) @map("CREATED_AT")
+
+  session UserSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+  user    AppUser?    @relation(fields: [userId], references: [userId], onDelete: SetNull)
+
+  @@index([sessionId, status], map: "IDX_OTP_SESSION")
+  @@index([userId], map: "IDX_OTP_USER")
+  @@map("OTP_VERIFICATIONS")
+}
+
+model UserAddress {
+  addressId     Int      @id @default(autoincrement()) @map("ADDRESS_ID")
+  userId        Int?     @map("USER_ID")
+  sessionToken  String?  @map("SESSION_TOKEN") @db.VarChar(128)
+  recipientName String   @map("RECIPIENT_NAME") @db.VarChar(150)
+  phone         String   @map("PHONE") @db.VarChar(20)
+  division      String   @map("DIVISION") @db.VarChar(40)
+  district      String   @map("DISTRICT") @db.VarChar(80)
+  postalCode    String   @map("POSTAL_CODE") @db.VarChar(10)
+  streetAddress String   @map("STREET_ADDRESS") @db.VarChar(300)
+  countryCode   String   @default("BD") @map("COUNTRY_CODE") @db.VarChar(2)
+  isDefault     Int      @default(0) @map("IS_DEFAULT")
+  createdAt     DateTime @default(now()) @map("CREATED_AT")
+
+  user   AppUser? @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  orders Order[]
+
+  @@index([userId], map: "IDX_ADDRESSES_USER")
+  @@map("USER_ADDRESSES")
+}
+
+model ProductCategory {
+  categoryId   Int      @id @default(autoincrement()) @map("CATEGORY_ID")
+  name         String   @map("NAME") @db.VarChar(120)
+  slug         String   @unique @map("SLUG") @db.VarChar(120)
+  originRegion String   @map("ORIGIN_REGION") @db.VarChar(150)
+  description  String   @map("DESCRIPTION") @db.VarChar(1000)
+  imageUrl     String?  @map("IMAGE_URL") @db.VarChar(300)
+  displayOrder Int      @default(0) @map("DISPLAY_ORDER")
+  isActive     Int      @default(1) @map("IS_ACTIVE")
+  createdAt    DateTime @default(now()) @map("CREATED_AT")
+
+  products Product[]
+
+  @@map("PRODUCT_CATEGORIES")
+}
+
+model Product {
+  productId      Int      @id @default(autoincrement()) @map("PRODUCT_ID")
+  categoryId     Int      @map("CATEGORY_ID")
+  sku            String   @unique @map("SKU") @db.VarChar(50)
+  name           String   @map("NAME") @db.VarChar(200)
+  slug           String   @unique @map("SLUG") @db.VarChar(200)
+  artisanName    String   @map("ARTISAN_NAME") @db.VarChar(150)
+  heritageOrigin String   @map("HERITAGE_ORIGIN") @db.VarChar(150)
+  craftEra       String   @map("CRAFT_ERA") @db.VarChar(150)
+  story          String   @map("STORY")
+  material       String   @map("MATERIAL") @db.VarChar(300)
+  dimensions     String   @map("DIMENSIONS") @db.VarChar(200)
+  priceBdt       Float    @map("PRICE_BDT")
+  compareAtBdt   Float?   @map("COMPARE_AT_BDT")
+  stockQty       Int      @default(0) @map("STOCK_QTY")
+  imageUrl       String   @map("IMAGE_URL") @db.VarChar(300)
+  galleryJson    String   @default("[]") @map("GALLERY_JSON")
+  isFeatured     Int      @default(0) @map("IS_FEATURED")
+  bdOnlyPurchase Int      @default(1) @map("BD_ONLY_PURCHASE")
+  isActive       Int      @default(1) @map("IS_ACTIVE")
+  createdAt      DateTime @default(now()) @map("CREATED_AT")
+
+  category   ProductCategory @relation(fields: [categoryId], references: [categoryId], onDelete: Restrict)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([categoryId], map: "IDX_PRODUCTS_CATEGORY")
+  @@map("PRODUCTS")
+}
+
+model ShoppingCart {
+  cartId      Int      @id @default(autoincrement()) @map("CART_ID")
+  userId      Int?     @map("USER_ID")
+  sessionId   Int?     @map("SESSION_ID")
+  countryCode String   @default("BD") @map("COUNTRY_CODE") @db.VarChar(2)
+  status      String   @default("ACTIVE") @map("STATUS") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("CREATED_AT")
+  updatedAt   DateTime @updatedAt @map("UPDATED_AT")
+
+  user    AppUser?     @relation(fields: [userId], references: [userId], onDelete: SetNull)
+  session UserSession? @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+  items   CartItem[]
+
+  @@index([sessionId, status], map: "IDX_CARTS_SESSION")
+  @@index([userId, status], map: "IDX_CARTS_USER")
+  @@map("SHOPPING_CARTS")
+}
+
+model CartItem {
+  cartItemId   Int      @id @default(autoincrement()) @map("CART_ITEM_ID")
+  cartId       Int      @map("CART_ID")
+  productId    Int      @map("PRODUCT_ID")
+  quantity     Int      @map("QUANTITY")
+  unitPriceBdt Float    @map("UNIT_PRICE_BDT")
+  addedAt      DateTime @default(now()) @map("ADDED_AT")
+
+  cart    ShoppingCart @relation(fields: [cartId], references: [cartId], onDelete: Cascade)
+  product Product      @relation(fields: [productId], references: [productId], onDelete: Restrict)
+
+  @@unique([cartId, productId], map: "UQ_CART_ITEMS_PRODUCT")
+  @@map("CART_ITEMS")
+}
+
+model Order {
+  orderId              Int      @id @default(autoincrement()) @map("ORDER_ID")
+  orderNumber          String   @unique @map("ORDER_NUMBER") @db.VarChar(40)
+  userId               Int?     @map("USER_ID")
+  sessionId            Int?     @map("SESSION_ID")
+  addressId            Int      @map("ADDRESS_ID")
+  shippingSnapshotJson String   @map("SHIPPING_SNAPSHOT_JSON")
+  deliveryCountryCode  String   @default("BD") @map("DELIVERY_COUNTRY_CODE") @db.VarChar(2)
+  subtotalBdt          Float    @map("SUBTOTAL_BDT")
+  shippingFeeBdt       Float    @default(0) @map("SHIPPING_FEE_BDT")
+  totalBdt             Float    @map("TOTAL_BDT")
+  currency             String   @default("BDT") @map("CURRENCY") @db.VarChar(3)
+  orderStatus          String   @default("CONFIRMED") @map("ORDER_STATUS") @db.VarChar(30)
+  notes                String?  @map("NOTES") @db.VarChar(500)
+  createdAt            DateTime @default(now()) @map("CREATED_AT")
+
+  user     AppUser?             @relation(fields: [userId], references: [userId], onDelete: SetNull)
+  session  UserSession?         @relation(fields: [sessionId], references: [sessionId], onDelete: SetNull)
+  address  UserAddress          @relation(fields: [addressId], references: [addressId], onDelete: Restrict)
+  items    OrderItem[]
+  payments PaymentTransaction[]
+
+  @@index([userId], map: "IDX_ORDERS_USER")
+  @@map("ORDERS")
+}
+
+model OrderItem {
+  orderItemId  Int    @id @default(autoincrement()) @map("ORDER_ITEM_ID")
+  orderId      Int    @map("ORDER_ID")
+  productId    Int    @map("PRODUCT_ID")
+  productName  String @map("PRODUCT_NAME") @db.VarChar(200)
+  sku          String @map("SKU") @db.VarChar(50)
+  quantity     Int    @map("QUANTITY")
+  unitPriceBdt Float  @map("UNIT_PRICE_BDT")
+  lineTotalBdt Float  @map("LINE_TOTAL_BDT")
+
+  order   Order   @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [productId], onDelete: Restrict)
+
+  @@map("ORDER_ITEMS")
+}
+
+model PaymentTransaction {
+  transactionId   Int       @id @default(autoincrement()) @map("TRANSACTION_ID")
+  orderId         Int       @map("ORDER_ID")
+  userId          Int?      @map("USER_ID")
+  paymentMethod   String    @map("PAYMENT_METHOD") @db.VarChar(20)
+  gatewayProvider String    @map("GATEWAY_PROVIDER") @db.VarChar(100)
+  gatewayRef      String    @unique @map("GATEWAY_REF") @db.VarChar(80)
+  amountBdt       Float     @map("AMOUNT_BDT")
+  currency        String    @default("BDT") @map("CURRENCY") @db.VarChar(3)
+  paymentStatus   String    @default("PAID") @map("PAYMENT_STATUS") @db.VarChar(20)
+  payerPhone      String?   @map("PAYER_PHONE") @db.VarChar(20)
+  paidAt          DateTime? @map("PAID_AT")
+  createdAt       DateTime  @default(now()) @map("CREATED_AT")
+
+  order Order    @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+  user  AppUser? @relation(fields: [userId], references: [userId], onDelete: SetNull)
+
+  @@index([orderId], map: "IDX_PAYMENTS_ORDER")
+  @@map("PAYMENT_TRANSACTIONS")
+}

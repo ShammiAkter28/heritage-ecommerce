@@ -17,7 +17,22 @@
                       └──< [PAYMENT_TRANSACTIONS] (BDT Gateways)
 ```
 
-## 1. Oracle 12c Setup
+## Quick Start Anywhere with Docker (Zero Local Dependencies)
+Clone the repository on any machine with Docker installed and run:
+```bash
+git clone https://github.com/ShammiAkter28/heritage-ecommerce.git
+cd heritage-ecommerce
+docker compose up --build
+```
+This starts 3 isolated containers with zero local Node, Java, or database setup:
+- **Frontend (`frontend/`):** React JS + Vite production bundle served by Nginx on `http://localhost:5173` (proxying `/api/*` to `backend:4000`)
+- **Backend (`backend-prisma/`):** Node.js + Express + **Prisma ORM** REST API on `http://localhost:4000` (auto-pushes schema & seeds categories/products on boot)
+- **Database (`db`):** PostgreSQL 16 (`heritage_pg_data` persistent volume)
+
+---
+
+## Alternative Local / Enterprise Stacks
+### 1. Oracle 12c Setup
 Run the DDL and seed scripts against your Oracle 12c PDB/schema (e.g. `ORCLPDB1`):
 - `database/oracle12c/01_schema_oracle12c.sql`
 - `database/oracle12c/02_seed_oracle12c.sql`

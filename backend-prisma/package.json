@@ -1,0 +1,21 @@
+{
+  "name": "heritage-ecommerce-prisma-backend",
+  "version": "1.0.0",
+  "description": "SHAMMII'S ARCHIVE — Prisma ORM + PostgreSQL REST API for Dockerized Storefront",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:push": "prisma db push",
+    "prisma:seed": "node prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "prisma": "^5.22.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

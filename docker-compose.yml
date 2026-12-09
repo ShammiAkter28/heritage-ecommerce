@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: shammii-heritage-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-heritage}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-heritage123}
+      POSTGRES_DB: ${POSTGRES_DB:-heritage_ecom}
+    ports:
+      - "${HOST_DB_PORT:-5432}:5432"
+    volumes:
+      - heritage_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-heritage} -d ${POSTGRES_DB:-heritage_ecom}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: ./backend-prisma
+      dockerfile: Dockerfile
+    container_name: shammii-heritage-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-heritage}:${POSTGRES_PASSWORD:-heritage123}@db:5432/${POSTGRES_DB:-heritage_ecom}?schema=public
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80,http://localhost
+      OTP_EXPOSE_PREVIEW: ${OTP_EXPOSE_PREVIEW:-true}
+    ports:
+      - "${HOST_BACKEND_PORT:-4000}:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: shammii-heritage-web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${HOST_FRONTEND_PORT:-5173}:80"
+
+volumes:
+  heritage_pg_data:
