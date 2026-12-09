@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatBdt } from '../api/client';
+import { formatBdt, resolveImageUrl } from '../api/client';
 
 export default function CartDrawer({
   open,
@@ -52,7 +52,7 @@ export default function CartDrawer({
           ) : (
             items.map((item) => (
               <div className="cart-item" key={item.CART_ITEM_ID}>
-                <img src={item.IMAGE_URL} alt={item.NAME} />
+                <img src={resolveImageUrl(item.IMAGE_URL)} alt={item.NAME} />
                 <div>
                   <div className="cart-item-title">{item.NAME}</div>
                   <div className="cart-item-meta">

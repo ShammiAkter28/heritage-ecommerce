@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiFetch } from './api/client';
+import { apiFetch, resolveImageUrl } from './api/client';
 import CartDrawer from './components/CartDrawer';
 import CheckoutModal from './components/CheckoutModal';
 import CollectionBlock from './components/CollectionBlock';
@@ -343,7 +343,7 @@ export default function App() {
             <div className="hero-visual">
               <div className="hero-frame">
                 <img
-                  src="/images/hero-heritage.jpg"
+                  src={resolveImageUrl('/images/hero-heritage.jpg')}
                   alt="Dhakai Jamdani muslin, terracotta amphora, and Dhamrai brass lamp in golden-hour light"
                 />
                 <div className="hero-caption">

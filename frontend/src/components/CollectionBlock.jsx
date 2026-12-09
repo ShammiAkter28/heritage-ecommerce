@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatBdt, formatReferencePrice } from '../api/client';
+import { formatBdt, formatReferencePrice, resolveImageUrl } from '../api/client';
 
 /**
  * Renders a distinct product showcase block (e.g. Heritage Crafts or Herbs & Agro Botanicals)
@@ -66,7 +66,7 @@ export default function CollectionBlock({
           products.map((p) => (
             <article className={`product-card product-card--${variant}`} key={p.PRODUCT_ID}>
               <div className="product-media">
-                <img src={p.IMAGE_URL} alt={p.NAME} loading="lazy" />
+                <img src={resolveImageUrl(p.IMAGE_URL)} alt={p.NAME} loading="lazy" />
                 <span className="origin-badge">{p.HERITAGE_ORIGIN}</span>
                 <span className="bd-tag">BD Delivery Only</span>
               </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatBdt, formatReferencePrice } from '../api/client';
+import { formatBdt, formatReferencePrice, resolveImageUrl } from '../api/client';
 
 export function ProductDetailModal({ product, isBd, viewCurrency, onClose, onAddToCart }) {
   if (!product) return null;
@@ -9,7 +9,7 @@ export function ProductDetailModal({ product, isBd, viewCurrency, onClose, onAdd
         <button type="button" className="icon-close modal-close" onClick={onClose}>&times;</button>
         <div className="detail-grid">
           <div>
-            <img className="detail-img" src={product.IMAGE_URL} alt={product.NAME} />
+            <img className="detail-img" src={resolveImageUrl(product.IMAGE_URL)} alt={product.NAME} />
           </div>
           <div>
             <div className="product-category">{product.CATEGORY_NAME} · {product.SKU}</div>

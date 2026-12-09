@@ -1,3 +1,5 @@
+import { handleBrowserDemoApi } from './browserDemoApi';
+
 const API_BASE = import.meta.env.VITE_API_BASE || '';
 
 const CURRENCY_RATES = {
@@ -6,6 +8,22 @@ const CURRENCY_RATES = {
   GBP: { symbol: '£', rate: 1 / 151.0 },
   EUR: { symbol: '€', rate: 1 / 129.0 }
 };
+
+export function isStaticPagesMode() {
+  if (import.meta.env.VITE_STATIC_DEMO === 'true') return true;
+  if (typeof window !== 'undefined') {
+    return window.location.hostname.endsWith('.github.io');
+  }
+  return false;
+}
+
+export function resolveImageUrl(path) {
+  if (!path) return '';
+  if (isStaticPagesMode() && path.startsWith('/images/')) {
+    return `./public${path}`;
+  }
+  return path;
+}
 
 export function formatBdt(amount) {
   return `৳ ${Number(amount || 0).toLocaleString('en-BD')}`;
@@ -22,6 +40,10 @@ export function formatReferencePrice(bdt, currencyCode) {
 }
 
 export async function apiFetch(path, options = {}) {
+  if (isStaticPagesMode()) {
+    return handleBrowserDemoApi(path, options);
+  }
+
   const token = window.localStorage.getItem('heritage_sid');
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: 'include',
@@ -32,6 +54,11 @@ export async function apiFetch(path, options = {}) {
     },
     ...options
   });
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    return handleBrowserDemoApi(path, options);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (data && data.sessionToken) {
