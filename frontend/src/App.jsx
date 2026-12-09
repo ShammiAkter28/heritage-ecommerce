@@ -207,6 +207,7 @@ export default function App() {
         <AdminPage
           categories={categories}
           onToast={showToast}
+          onOpenSchema={handleOpenSchema}
           onOpenCustomerPage={async () => {
             setAdminViewOpen(false);
             const catRes = await apiFetch('/api/categories');
@@ -214,6 +215,7 @@ export default function App() {
             await Promise.all([loadProducts(searchQuery), refreshCart()]);
           }}
         />
+        <SchemaModal open={schemaOpen} schemaData={schemaData} onClose={() => setSchemaOpen(false)} />
         <div className="toast-container" aria-live="polite">
           {toasts.map((t) => (
             <div key={t.id} className={`toast ${t.isError ? 'error' : ''}`}>
@@ -281,7 +283,6 @@ export default function App() {
               Herbs &amp; Botanicals
             </a>
             <a href="#origins">Artisan Clusters</a>
-            <button type="button" className="nav-btn" onClick={handleOpenSchema}>DB Schema</button>
             <button type="button" className="nav-btn" onClick={handleOpenOrders}>Orders</button>
           </nav>
 
@@ -542,7 +543,7 @@ export default function App() {
             <span>·</span>
             <span>bKash · Nagad · Rocket · COD</span>
             <span>·</span>
-            <button type="button" className="link-btn" onClick={handleOpenSchema}>Inspect 10 DB Tables</button>
+            <span>Bangladesh-Only Checkout</span>
           </div>
         </div>
       </footer>

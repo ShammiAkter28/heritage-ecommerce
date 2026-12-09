@@ -1194,8 +1194,8 @@ function bindEvents() {
 
   document.getElementById('authBtn').addEventListener('click', openAuthModal);
   document.getElementById('openOrdersBtn').addEventListener('click', openOrdersModal);
-  document.getElementById('openSchemaBtn').addEventListener('click', openSchemaModal);
-  document.getElementById('footerSchemaBtn').addEventListener('click', openSchemaModal);
+  document.getElementById('openSchemaBtn')?.addEventListener('click', openSchemaModal);
+  document.getElementById('footerSchemaBtn')?.addEventListener('click', openSchemaModal);
 
   const modalClosers = [
     ['closeProductModalBtn', 'productModalBackdrop'],

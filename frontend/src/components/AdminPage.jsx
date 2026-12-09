@@ -25,7 +25,7 @@ const IMAGE_PRESETS = [
   { label: 'Beetroot Powder', url: '/images/beetroot-powder.jpg' }
 ];
 
-export default function AdminPage({ categories, onToast, onOpenCustomerPage }) {
+export default function AdminPage({ categories, onToast, onOpenSchema, onOpenCustomerPage }) {
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [couriers, setCouriers] = useState([]);
@@ -369,6 +369,14 @@ export default function AdminPage({ categories, onToast, onOpenCustomerPage }) {
           >
             <span>Division / District &amp; Charge</span>
             <span className="admin-nav-count">{zones.length}</span>
+          </button>
+          <button
+            type="button"
+            className="admin-nav-item"
+            onClick={onOpenSchema}
+          >
+            <span>DB Schema Inspector</span>
+            <span className="admin-nav-count">13</span>
           </button>
         </div>
 
